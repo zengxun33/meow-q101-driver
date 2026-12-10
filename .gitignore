@@ -1,0 +1,33 @@
+# ===== Build artifacts (publish via GitHub Releases instead of Git history) =====
+STARBUFF_Q101_Driver.exe
+STARBUFF_Q101_WebDriver.html
+*.bak
+*.tmp
+dist/
+
+# ===== Unused / vendor-sourced scan image (excluded from public repo) =====
+assets/shortcut_guide.jpg
+
+# ===== Legacy brand assets (excluded from open-source repo) =====
+assets/pandaer_*.png
+app/pandaer_desktop.ico
+
+# ===== Proprietary vendor binaries & third-party firmware images =====
+# Users should download official tools / v3.1.0 experimental firmware directly
+# from upstream links in README.md & AGENT_PROMPT.md.
+firmware/
+*.bin
+*.exe
+
+# ===== Local runtime state, logs & internal handoff notes =====
+app/daemon.log
+driver-state.json
+HANDOFF.md
+
+# ===== OS & IDE noise =====
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.lnk

@@ -1,0 +1,6 @@
+{
+  "port": 4179,
+  "remoteManifestUrl": "",
+  "autoCheckOnStartup": false,
+  "comment": "如需远程自动热更新 HTML，将 remoteManifestUrl 填为 HTTPS 上的 version.json 地址（包含 version、htmlUrl、sha256 字段），驱动将自动拉取新版 HTML，无需重装 EXE。"
+}
