@@ -12,7 +12,7 @@ https://github.com/zengxun33/meow-q101-driver
 
 请严格按仓库里的 AGENTS.md 执行：
 1. 检查本机 Node.js 和 Windows .NET Framework 4.x csc.exe 环境；
-2. 克隆仓库到合适目录，并运行 `.\build.ps1` 从源码构建单文件离线前端 HTML 和原生 Win32 托盘守护进程 `STARBUFF_Q101_Driver.exe`（无需依赖未签名的第三方预编译包）；
+2. 克隆仓库到合适目录，并运行 `powershell -ExecutionPolicy Bypass -File .\build.ps1` 从源码构建单文件离线前端 HTML 和原生 Win32 托盘守护进程 `STARBUFF_Q101_Driver.exe`（无需依赖未签名的第三方预编译包）；
 3. 校验构建产物无占位符残留且 0 编译错误；
 4. 在桌面帮我创建一个带 `app\meow_desktop.ico` 图标的快捷方式「Meow Studio Q101 驱动」；
 5. 【强制约束】不要在你的命令行工具里直接启动 `STARBUFF_Q101_Driver.exe`（避免运行在隐藏沙箱桌面导致我看不到托盘图标），请保持后台残留进程为 0，并提醒我手动双击桌面快捷方式启动；

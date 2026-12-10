@@ -2097,6 +2097,7 @@ namespace StarbuffQ101Driver
         private static TrayFlyoutForm trayFlyout;
         private static DateTime lastTrayBalloon = DateTime.MinValue;
         private static DateTime lastWindowOpenUtc = DateTime.MinValue;
+        private static readonly object updateLock = new object();
         private static CancellationTokenSource cts = new CancellationTokenSource();
 
         [StructLayout(LayoutKind.Sequential)]
@@ -2242,7 +2243,19 @@ namespace StarbuffQ101Driver
 
                 if (AutoCheckOnStartup && !string.IsNullOrWhiteSpace(RemoteManifestUrl))
                 {
-                    Task.Run(() => CheckAndApplyHotUpdate(false));
+                    Task.Run(async () =>
+                    {
+                        try
+                        {
+                            await Task.Delay(3000, cts.Token);
+                            while (!cts.Token.IsCancellationRequested)
+                            {
+                                CheckAndApplyHotUpdate(false);
+                                await Task.Delay(TimeSpan.FromHours(6), cts.Token);
+                            }
+                        }
+                        catch { }
+                    });
                 }
 
                 Application.Run();
@@ -2516,68 +2529,106 @@ namespace StarbuffQ101Driver
             return (s ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "").Replace("\n", " ");
         }
 
+        private static bool IsNewerVersion(string remoteVer, string localVer)
+        {
+            if (string.IsNullOrWhiteSpace(remoteVer)) return false;
+            string rClean = remoteVer.Trim().TrimStart('v', 'V');
+            string lClean = (localVer ?? "0.0.0").Trim().TrimStart('v', 'V');
+            if (string.Equals(rClean, lClean, StringComparison.OrdinalIgnoreCase)) return false;
+            string[] rp = rClean.Split('.');
+            string[] lp = lClean.Split('.');
+            int n = Math.Max(rp.Length, lp.Length);
+            for (int i = 0; i < n; i++)
+            {
+                int rv = 0, lv = 0;
+                if (i < rp.Length) int.TryParse(Regex.Match(rp[i], "\\d+").Value, out rv);
+                if (i < lp.Length) int.TryParse(Regex.Match(lp[i], "\\d+").Value, out lv);
+                if (rv > lv) return true;
+                if (rv < lv) return false;
+            }
+            return false;
+        }
+
         private static string CheckAndApplyHotUpdate(bool showDialog)
         {
-            LoadConfig();
-            string curVer = GetLocalVersion();
-            if (string.IsNullOrWhiteSpace(RemoteManifestUrl))
+            lock (updateLock)
             {
-                string msg = "当前版本 v" + curVer + "（本机直接替换 STARBUFF_Q101_WebDriver.html 即可热更新；如需云端推送可在 update-config.json 填写 remoteManifestUrl）";
-                if (showDialog) MessageBox.Show(msg, AppName + " - 检查更新", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return "{\"ok\":true,\"updated\":false,\"version\":\"" + EscapeJson(curVer) + "\",\"message\":\"" + EscapeJson(msg) + "\"}";
-            }
-
-            try
-            {
-                using (WebClient wc = new WebClient())
+                LoadConfig();
+                string curVer = GetLocalVersion();
+                if (string.IsNullOrWhiteSpace(RemoteManifestUrl))
                 {
-                    wc.Encoding = Encoding.UTF8;
-                    wc.Headers["User-Agent"] = "STARBUFF-Q101-Driver/" + curVer;
-                    string manifestTxt = wc.DownloadString(RemoteManifestUrl);
-                    Match mVer = Regex.Match(manifestTxt, "\"version\"\\s*:\\s*\"([^\"]+)\"");
-                    Match mHtml = Regex.Match(manifestTxt, "\"htmlUrl\"\\s*:\\s*\"([^\"]+)\"");
-                    Match mSha = Regex.Match(manifestTxt, "\"sha256\"\\s*:\\s*\"([^\"]*)\"");
-                    if (!mVer.Success || !mHtml.Success) throw new Exception("远程 version.json 缺少 version 或 htmlUrl 字段。");
-
-                    string remoteVer = mVer.Groups[1].Value.Trim();
-                    string htmlUrl = mHtml.Groups[1].Value.Trim();
-                    string expectedSha = mSha.Success ? mSha.Groups[1].Value.Trim().ToLowerInvariant() : "";
-                    if (remoteVer == curVer)
-                    {
-                        string msg = "已是最新版本 v" + curVer + "。";
-                        if (showDialog) MessageBox.Show(msg, AppName + " - 检查更新", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                        return "{\"ok\":true,\"updated\":false,\"version\":\"" + EscapeJson(curVer) + "\",\"message\":\"" + EscapeJson(msg) + "\"}";
-                    }
-
-                    byte[] newHtml = wc.DownloadData(htmlUrl);
-                    if (newHtml.Length < 10000) throw new Exception("下载的 HTML 文件异常过小。");
-                    if (!string.IsNullOrEmpty(expectedSha))
-                    {
-                        using (SHA256 sha = SHA256.Create())
-                        {
-                            string actualSha = BitConverter.ToString(sha.ComputeHash(newHtml)).Replace("-", "").ToLowerInvariant();
-                            if (actualSha != expectedSha) throw new Exception("SHA-256 校验不匹配。");
-                        }
-                    }
-
-                    string targetHtml = Path.Combine(BaseDir, "STARBUFF_Q101_WebDriver.html");
-                    string tmpHtml = targetHtml + ".tmp";
-                    File.WriteAllBytes(tmpHtml, newHtml);
-                    if (File.Exists(targetHtml)) File.Copy(targetHtml, targetHtml + ".bak", true);
-                    File.Copy(tmpHtml, targetHtml, true);
-                    File.Delete(tmpHtml);
-                    File.WriteAllText(Path.Combine(BaseDir, "version.json"), manifestTxt, Encoding.UTF8);
-
-                    string okMsg = "已热更新至 v" + remoteVer + "！按 F5 刷新界面即可生效，无需重装 EXE。";
-                    if (showDialog) MessageBox.Show(okMsg, AppName + " - 热更新完成", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    return "{\"ok\":true,\"updated\":true,\"version\":\"" + EscapeJson(remoteVer) + "\",\"message\":\"" + EscapeJson(okMsg) + "\"}";
+                    string msg = "当前版本 v" + curVer + "（本机直接替换 STARBUFF_Q101_WebDriver.html 即可热更新；如需云端推送可在 update-config.json 填写 remoteManifestUrl）";
+                    if (showDialog) MessageBox.Show(msg, AppName + " - 检查更新", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return "{\"ok\":true,\"updated\":false,\"version\":\"" + EscapeJson(curVer) + "\",\"message\":\"" + EscapeJson(msg) + "\"}";
                 }
-            }
-            catch (Exception ex)
-            {
-                string errMsg = "检查更新失败：" + ex.Message;
-                if (showDialog) MessageBox.Show(errMsg, AppName + " - 更新提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return "{\"ok\":false,\"updated\":false,\"version\":\"" + EscapeJson(curVer) + "\",\"message\":\"" + EscapeJson(errMsg) + "\"}";
+
+                try
+                {
+                    using (WebClient wc = new WebClient())
+                    {
+                        wc.Encoding = Encoding.UTF8;
+                        wc.Headers["User-Agent"] = "MeowStudio-Q101-Driver/" + curVer;
+                        string manifestTxt = wc.DownloadString(RemoteManifestUrl);
+                        Match mVer = Regex.Match(manifestTxt, "\"version\"\\s*:\\s*\"([^\"]+)\"");
+                        Match mHtml = Regex.Match(manifestTxt, "\"htmlUrl\"\\s*:\\s*\"([^\"]+)\"");
+                        Match mSha = Regex.Match(manifestTxt, "\"sha256\"\\s*:\\s*\"([^\"]*)\"");
+                        if (!mVer.Success || !mHtml.Success) throw new Exception("远程 version.json 缺少 version 或 htmlUrl 字段。");
+
+                        string remoteVer = mVer.Groups[1].Value.Trim();
+                        string htmlUrl = mHtml.Groups[1].Value.Trim();
+                        string expectedSha = mSha.Success ? mSha.Groups[1].Value.Trim().ToLowerInvariant() : "";
+                        if (!IsNewerVersion(remoteVer, curVer))
+                        {
+                            string msg = "已是最新版本 v" + curVer + "。";
+                            if (showDialog) MessageBox.Show(msg, AppName + " - 检查更新", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            return "{\"ok\":true,\"updated\":false,\"version\":\"" + EscapeJson(curVer) + "\",\"message\":\"" + EscapeJson(msg) + "\"}";
+                        }
+
+                        byte[] newHtml = wc.DownloadData(htmlUrl);
+                        if (newHtml.Length < 10000) throw new Exception("下载的 HTML 文件异常过小。");
+                        if (!string.IsNullOrEmpty(expectedSha))
+                        {
+                            using (SHA256 sha = SHA256.Create())
+                            {
+                                string actualSha = BitConverter.ToString(sha.ComputeHash(newHtml)).Replace("-", "").ToLowerInvariant();
+                                if (actualSha != expectedSha) throw new Exception("SHA-256 校验不匹配。");
+                            }
+                        }
+
+                        string targetHtml = Path.Combine(BaseDir, "STARBUFF_Q101_WebDriver.html");
+                        string tmpHtml = targetHtml + ".tmp";
+                        File.WriteAllBytes(tmpHtml, newHtml);
+                        if (File.Exists(targetHtml)) File.Copy(targetHtml, targetHtml + ".bak", true);
+                        File.Copy(tmpHtml, targetHtml, true);
+                        File.Delete(tmpHtml);
+                        File.WriteAllText(Path.Combine(BaseDir, "version.json"), manifestTxt, Encoding.UTF8);
+
+                        UpdateTrayStatusText();
+                        string okMsg = "已热更新至 v" + remoteVer + "！按 F5 刷新界面即可生效，无需重装 EXE。";
+                        if (showDialog)
+                        {
+                            MessageBox.Show(okMsg, AppName + " - 热更新完成", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        }
+                        else if (trayIcon != null)
+                        {
+                            RunOnUi(() =>
+                            {
+                                try
+                                {
+                                    trayIcon.ShowBalloonTip(3500, AppName + " 已自动热更新至 v" + remoteVer, "新版前端界面已完成 SHA-256 校验，刷新或重新打开窗口即可生效。", ToolTipIcon.Info);
+                                }
+                                catch { }
+                            });
+                        }
+                        return "{\"ok\":true,\"updated\":true,\"version\":\"" + EscapeJson(remoteVer) + "\",\"message\":\"" + EscapeJson(okMsg) + "\"}";
+                    }
+                }
+                catch (Exception ex)
+                {
+                    string errMsg = "检查更新失败：" + ex.Message;
+                    if (showDialog) MessageBox.Show(errMsg, AppName + " - 更新提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return "{\"ok\":false,\"updated\":false,\"version\":\"" + EscapeJson(curVer) + "\",\"message\":\"" + EscapeJson(errMsg) + "\"}";
+                }
             }
         }
 

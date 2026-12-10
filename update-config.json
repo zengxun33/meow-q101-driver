@@ -1,6 +1,6 @@
 {
   "port": 4179,
-  "remoteManifestUrl": "",
-  "autoCheckOnStartup": false,
-  "comment": "如需远程自动热更新 HTML，将 remoteManifestUrl 填为 HTTPS 上的 version.json 地址（包含 version、htmlUrl、sha256 字段），驱动将自动拉取新版 HTML，无需重装 EXE。"
+  "remoteManifestUrl": "https://github.com/zengxun33/meow-q101-driver/releases/latest/download/version.json",
+  "autoCheckOnStartup": true,
+  "comment": "已默认对接 GitHub Releases 自动热更新通道：启动后 3 秒及每 6 小时后台静默检测新版本，校验 SHA-256 后自动热更新前端界面，无需重装 EXE。"
 }

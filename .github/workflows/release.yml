@@ -26,7 +26,7 @@ jobs:
       - name: Build HTML, compile Win32 EXE & package ZIP
         shell: powershell
         run: |
-          .\build.ps1 -Package
+          powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
@@ -43,6 +43,6 @@ jobs:
           files: |
             dist/*.zip
             dist/SHA256SUMS.txt
-            version.json
+            dist/version.json
             STARBUFF_Q101_WebDriver.html
           generate_release_notes: true

@@ -33,7 +33,7 @@
 ```text
 请帮我在本地 Windows 电脑上从源码部署这个开源键盘驱动项目：
 https://github.com/zengxun33/meow-q101-driver
-请严格按仓库里的 AGENTS.md 执行：检查环境、运行 .\build.ps1 本地源码构建、创建桌面快捷方式（不要在命令行沙箱里直接启动 EXE，等我手动双击启动后再只读检测键盘状态）。若涉及固件升级，严禁自动刷机，必须先征得我明确确认并由我亲自操作官方刷机工具。
+请严格按仓库里的 AGENTS.md 执行：检查环境、运行 powershell -ExecutionPolicy Bypass -File .\build.ps1 本地源码构建、创建桌面快捷方式（不要在命令行沙箱里直接启动 EXE，等我手动双击启动后再只读检测键盘状态）。若涉及固件升级，严禁自动刷机，必须先征得我明确确认并由我亲自操作官方刷机工具。
 ```
 
 > 更多完整提示词（包含「固件检测与安全刷机副驾驶」提示词）见 [AGENT_PROMPT.md](./AGENT_PROMPT.md)。
@@ -51,7 +51,7 @@ https://github.com/zengxun33/meow-q101-driver
 ```powershell
 git clone https://github.com/zengxun33/meow-q101-driver.git
 cd meow-q101-driver
-.\build.ps1
+powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 构建完成后会在目录生成：
 - `STARBUFF_Q101_WebDriver.html`（单文件离线前端）
@@ -93,9 +93,12 @@ cd meow-q101-driver
 
 ---
 
-## 云端热更新配置（可选）
+## 云端自动热更新（已默认开启）
 
-编辑 `update-config.json`，将 `remoteManifestUrl` 填入你托管的 `version.json` HTTPS 地址（例如 GitHub Releases 或 Raw 地址，包含 `version`、`htmlUrl`、`sha256` 字段），即可在驱动左上角「更新」按钮实现带 SHA-256 校验的前端热更新，无需重装 EXE。
+`update-config.json` 已默认配置为对接本仓库 GitHub Releases（`releases/latest/download/version.json`）并开启 `autoCheckOnStartup: true`：
+- 守护进程启动后 3 秒及每 6 小时会在后台静默检测新版本；
+- 检测到更高版本号时自动拉取新版 `STARBUFF_Q101_WebDriver.html` 并完成 SHA-256 校验、旧版备份与界面自动刷新，无需重装 EXE；
+- 也可随时点击驱动左上角「更新」按钮或托盘右键「检查热更新」手动触发。
 
 ---
 

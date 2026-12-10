@@ -7354,6 +7354,26 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
         };
         updBtn.style.display = 'inline-flex';
         updBtn.dispatchEvent(new Event('glass-measure'));
+        const loadedAppVersion = info.version || '';
+        // If daemon auto-updated in background shortly after launch, smoothly notify & reload!
+        if (info.hasRemoteUrl && loadedAppVersion) {
+          setTimeout(async () => {
+            try {
+              const r2 = await fetch('/api/version', { cache: 'no-store' });
+              if (!r2.ok) return;
+              const info2 = await r2.json();
+              if (info2 && info2.version && info2.version !== loadedAppVersion) {
+                showGlassToast({
+                  title: `已自动热更新至 v${info2.version}`,
+                  description: '正在为你刷新至最新驱动界面…',
+                  badge: '✓',
+                  badgeColor: '#059669'
+                });
+                setTimeout(() => location.reload(), 1400);
+              }
+            } catch (_) {}
+          }, 5500);
+        }
         updBtn.addEventListener('click', async () => {
           setUpdLabel('检查中…');
           try {
@@ -7361,12 +7381,20 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
             const res = await ur.json();
             if (res.updated) {
               showGlassToast({
-                title: '发现新版本并已更新',
+                title: `已热更新至 v${res.version || ''}`,
                 description: res.message || '热更新已完成，正在为你刷新驱动界面…',
                 badge: '✓',
                 badgeColor: '#059669'
               });
               setTimeout(() => location.reload(), 1200);
+            } else if (res.ok === false) {
+              setUpdLabel('更新');
+              showGlassToast({
+                title: '检查更新失败',
+                description: res.message || '未能连接 GitHub 更新源，请检查网络或代理后重试',
+                badge: '!',
+                badgeColor: '#e11d48'
+              });
             } else {
               showGlassToast({
                 title: '已是最新版本',

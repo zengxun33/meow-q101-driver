@@ -18,7 +18,7 @@ When the user asks you to deploy this repository locally:
    ```powershell
    git clone https://github.com/zengxun33/meow-q101-driver.git
    Set-Location meow-q101-driver
-   .\build.ps1
+   powershell -ExecutionPolicy Bypass -File .\build.ps1
    ```
    - `build.mjs` automatically embeds built-in 1:1 calibrated vector keyboard layers if custom studio photos (`assets/01_barebone.jpg`..`05_hero_splash_kb.png`) are not present.
    - Verify `STARBUFF_Q101_WebDriver.html` and `STARBUFF_Q101_Driver.exe` were built cleanly with 0 errors.

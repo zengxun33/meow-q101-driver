@@ -78,13 +78,27 @@ if ($Package) {
     Compress-Archive -Path (Join-Path $stageDir "*") -DestinationPath $zipPath -CompressionLevel Optimal
 
     $shaLines = @()
+    $htmlSha = ""
     foreach ($f in @($zipPath, (Join-Path $stageDir "STARBUFF_Q101_Driver.exe"), (Join-Path $stageDir "STARBUFF_Q101_WebDriver.html"))) {
         $h = (Get-FileHash -Path $f -Algorithm SHA256).Hash.ToLowerInvariant()
         $shaLines += ($h + "  " + (Split-Path -Leaf $f))
+        if ((Split-Path -Leaf $f) -eq "STARBUFF_Q101_WebDriver.html") { $htmlSha = $h }
     }
     $shaPath = Join-Path $distDir "SHA256SUMS.txt"
     Set-Content -Path $shaPath -Value $shaLines -Encoding UTF8
-    Write-Host "Release package ready: $zipPath" -ForegroundColor Green
+
+    # Generate cloud hot-update manifest (dist/version.json) with htmlUrl & verified SHA-256
+    $releaseManifest = [ordered]@{
+        version   = $ver
+        updatedAt = if ($verObj.updatedAt) { $verObj.updatedAt } else { (Get-Date -Format "yyyy-MM-dd") }
+        htmlFile  = "STARBUFF_Q101_WebDriver.html"
+        htmlUrl   = ("https://github.com/zengxun33/meow-q101-driver/releases/download/v" + $ver + "/STARBUFF_Q101_WebDriver.html")
+        sha256    = $htmlSha
+        notes     = if ($verObj.notes) { $verObj.notes } else { "" }
+    }
+    $manifestPath = Join-Path $distDir "version.json"
+    Set-Content -Path $manifestPath -Value ($releaseManifest | ConvertTo-Json -Depth 4) -Encoding UTF8
+    Write-Host "Release package ready: $zipPath (hot-update manifest: $manifestPath)" -ForegroundColor Green
 } else {
     Write-Host "[3/3] Done! Double-click STARBUFF_Q101_Driver.exe on your desktop to launch." -ForegroundColor Green
 }
