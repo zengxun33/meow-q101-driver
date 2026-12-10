@@ -1,6 +1,6 @@
 {
-  "version": "1.4.6",
+  "version": "1.4.7",
   "updatedAt": "2026-12-10",
   "htmlFile": "STARBUFF_Q101_WebDriver.html",
-  "notes": "打通 GitHub Releases 自动云端热更新（启动 3 秒后及每 6 小时静默检测 + SHA-256 校验）、VIA v11 实机改键与硬件宏、Win11 暗色圆角托盘弹窗与右 Ctrl+右 Alt+B 侧灯电量速览"
+  "notes": "启动页 START 按钮升级为 Lumen GlassLens WebGL2 实时折射光学透镜组件（含 MIT 开源致谢）"
 }

@@ -19,10 +19,11 @@ firmware/
 *.bin
 *.exe
 
-# ===== Local runtime state, logs & internal handoff notes =====
+# ===== Local runtime state, logs & internal handoff/rule notes =====
 app/daemon.log
 driver-state.json
 HANDOFF.md
+RULES.md
 
 # ===== OS & IDE noise =====
 .DS_Store

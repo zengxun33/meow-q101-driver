@@ -31,19 +31,26 @@ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
 
 ---
 
-## 2. LaserFlow WebGL2 Welcome Shader
+## 2. Lumen GlassLens WebGL2 Button (`<lumen-glass-lens>`)
+- **Author**: Brooklyn Nicholson (Copyright © 2026)
+- **License**: MIT License
+- **Usage**: Embedded in `template.html` powering the refractive WebGL2 `START` button on the welcome splash screen.
+
+---
+
+## 3. LaserFlow WebGL2 Welcome Shader
 - **Reference / Inspiration**: [ReactBits (`DavidHDev/react-bits`)](https://github.com/DavidHDev/react-bits) LaserFlow effect.
 - **Usage**: Standalone vanilla WebGL2 shader adaptation embedded in `template.html` for the first-launch welcome overlay.
 
 ---
 
-## 3. Side-LED HID Extension Protocol (`0xFE 0x53 0x4C`)
+## 4. Side-LED HID Extension Protocol (`0xFE 0x53 0x4C`)
 - **Upstream**: [`xiaoliu-heng/q101-mq80-battery-bar`](https://github.com/xiaoliu-heng/q101-mq80-battery-bar)
 - **Usage**: This repository does **not** redistribute any proprietary vendor firmware or patched `.bin` binaries. The driver implements host-side HID packets compatible with the open `v3.1.0` Side-LED & battery telemetry protocol documented by `q101-mq80-battery-bar`. Users wishing to unlock independent 9-LED side-bar control and battery percentage telemetry should obtain firmware directly from the upstream release page after verifying hardware compatibility.
 
 ---
 
-## 4. Trademarks & Unofficial Project Disclaimer
+## 5. Trademarks & Unofficial Project Disclaimer
 - **IQUNIX**, **MQ80**, **STARBUFF**, **Q101**, **VIA**, **QMK**, and **Windows** are trademarks or registered trademarks of their respective owners.
 - `meow-q101-driver` (Meow Studio) is an independent, unofficial community open-source project and is not affiliated with, endorsed by, or supported by IQUNIX or STARBUFF.
 - The Meow Studio cat icon/logo (`assets/meow_icon_white.png`, `assets/meow_logo_white.png`, `app/meow_desktop.ico`, `app/app.ico`) and the 5 bundled keyboard visual layers (`assets/01_barebone.jpg`–`assets/05_hero_splash_kb.png`) are included for use with this project under the repository's MIT License.
