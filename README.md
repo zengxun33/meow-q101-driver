@@ -107,3 +107,11 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 
 - 本项目基于 [MIT License](./LICENSE) 开源。
 - 第三方开源组件授权与协议致谢详见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。
+
+---
+
+## 用途与免责声明
+
+本项目仅供**个人学习、研究和自用**，与 **IQUNIX、STARBUFF、Telink** 及任何第三方固件作者均无官方关联。本仓库仅提供开源控制软件，不分发任何厂商闭源或第三方固件；软件按现状提供，不承诺兼容性、稳定性、保修或可恢复性。如用户自行刷写外部第三方实验固件，可能导致设备失效、设置丢失，甚至无法通过 USB 恢复，相关风险由使用者自行承担。
+
+请在使用前阅读[完整风险与免责声明](./DISCLAIMER.md)及[第三方说明](./THIRD_PARTY_NOTICES.md)。个人学习用途不改变第三方许可证或厂商权利。反馈问题时请提供键盘型号、连接方式、固件状态、驱动版本与复现步骤，避免上传个人信息或未脱敏日志。
