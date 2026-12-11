@@ -26,6 +26,7 @@ When the user asks you to deploy this repository locally:
 4. **CRITICAL — NEVER launch `STARBUFF_Q101_Driver.exe` from a tool/sandbox shell**:
    - Many agent command runners execute inside a hidden Windows desktop (`WinSta0\exebox-...` or non-interactive session). Launching the tray EXE there holds the single-instance mutex and port `4179`, making the tray icon invisible on the user's real desktop!
    - Always keep running `STARBUFF_Q101_Driver.exe` processes at `0` after compiling, and instruct the user to **manually double-click the Desktop shortcut** on their own desktop.
+   - **Avoid concurrent HID drivers**: Before the user launches `STARBUFF_Q101_Driver.exe`, remind them to **exit any other running MQ80 / Q101 HID software** (such as `Kryra.exe`, vendor tray utilities, or open WebHID VIA tabs) and disable their auto-start so they do not compete on the shared Raw HID (`FF60:61`) channel (no need to uninstall them). Keyboards already running MQ80 stock firmware or `v3.1.0` firmware work out-of-the-box with no reflashing needed.
 5. **Post-launch read-only hardware check**:
    - After the user confirms they launched the shortcut, query `http://127.0.0.1:4179/api/hid/state` (read-only `GET`) to report:
      - `connected`, `connection` (`usb` / `rf` / `ble`), `viaVersion`, `sideSupported`, `sideVersion`, `batteryPercent`.

@@ -59,8 +59,9 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 
 直接双击 **`STARBUFF_Q101_Driver.exe`** 即可启动！
 
-> **关于打包发布**：运行 `.\build.ps1 -Package` 会在 `dist/` 目录自动产出便携版 ZIP 与 `SHA256SUMS.txt`。
-> **关于 Windows SmartScreen**：开源个人编译的未签名 `.exe` 首次运行可能触发系统提示，推荐直接如上通过源码本地编译，或核对 Release 页的 `SHA256SUMS.txt`。
+> **关于打包发布**：运行 `.\build.ps1 -Package` 会在 `dist/` 目录自动产出便携版 ZIP 与 `SHA256SUMS.txt`。  
+> **关于 Windows SmartScreen**：开源个人编译的未签名 `.exe` 首次运行可能触发系统提示，推荐直接如上通过源码本地编译，或核对 Release 页的 `SHA256SUMS.txt`。  
+> **关于 MQ80 固件与多软件共存**：已刷入 MQ80 原厂或 `v3.1.0` 固件的键盘均可直接一键部署、无需重刷。若电脑上装有其他 MQ80/Q101 控制工具（如 `Kryra.exe`、官方常驻驱动或打开中的网页 VIA），**无需卸载**，只需在运行本驱动时**退出其他工具并关闭其开机自启**，避免共用 Raw HID（`FF60:61`）通道引发抢包或侧灯互相覆盖。
 
 ---
 
