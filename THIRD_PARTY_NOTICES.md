@@ -38,19 +38,34 @@ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
 
 ---
 
-## 3. LaserFlow WebGL2 Welcome Shader
+## 3. LogoSCUnboundedSans / 标小智无界黑 (`assets/LogoSCUnboundedSans-latin.woff2`)
+- **Upstream**: [The Unbounded Sans Project](https://github.com/NightFurySL2001/unbounded-sans) (derived from [Dela Sans](https://github.com/syakuzen/DelaSans))
+- **License**: SIL Open Font License, Version 1.1 (OFL-1.1)
+- **Usage**: Basic Latin ASCII subset (`U+0020–U+007E`, WOFF2) embedded offline for the `Meow Studio` brand wordmarks and welcome `START` button.
+
+```text
+Copyright 2022-2023 The Unbounded Sans Project Authors (https://github.com/NightFurySL2001/unbounded-sans). 标小智 is a registered trademark of 上海婷平网络科技有限公司.
+Copyright 2020 The Dela Sans Project Authors (https://github.com/syakuzen/DelaSans)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+Full text available at: http://scripts.sil.org/OFL
+```
+
+---
+
+## 4. LaserFlow WebGL2 Welcome Shader
 - **Reference / Inspiration**: [ReactBits (`DavidHDev/react-bits`)](https://github.com/DavidHDev/react-bits) LaserFlow effect.
 - **Usage**: Standalone vanilla WebGL2 shader adaptation embedded in `template.html` for the first-launch welcome overlay.
 
 ---
 
-## 4. Side-LED HID Extension Protocol (`0xFE 0x53 0x4C`)
+## 5. Side-LED HID Extension Protocol (`0xFE 0x53 0x4C`)
 - **Upstream**: [`xiaoliu-heng/q101-mq80-battery-bar`](https://github.com/xiaoliu-heng/q101-mq80-battery-bar)
 - **Usage**: This repository does **not** redistribute any proprietary vendor firmware or patched `.bin` binaries. The driver implements host-side HID packets compatible with the open `v3.1.0` Side-LED & battery telemetry protocol documented by `q101-mq80-battery-bar`. Users wishing to unlock independent 9-LED side-bar control and battery percentage telemetry should obtain firmware directly from the upstream release page after verifying hardware compatibility.
 
 ---
 
-## 5. Trademarks & Unofficial Project Disclaimer
+## 6. Trademarks & Unofficial Project Disclaimer
 - **IQUNIX**, **MQ80**, **STARBUFF**, **Q101**, **VIA**, **QMK**, and **Windows** are trademarks or registered trademarks of their respective owners.
 - `meow-q101-driver` (Meow Studio) is an independent, unofficial community open-source project and is not affiliated with, endorsed by, or supported by IQUNIX or STARBUFF.
 - The Meow Studio cat icon/logo (`assets/meow_icon_white.png`, `assets/meow_logo_white.png`, `app/meow_desktop.ico`, `app/app.ico`) and the 5 bundled keyboard visual layers (`assets/01_barebone.jpg`–`assets/05_hero_splash_kb.png`) are included for use with this project under the repository's MIT License.

@@ -206,6 +206,7 @@ const wireframe = loadAssetOrFallback('04_wireframe_xray.jpg',    'image/jpeg', 
 const heroKb    = loadAssetOrFallback('05_hero_splash_kb.png',    'image/png',  () => generateHeroSplashSvg());
 const brandLogo = loadAssetOrFallback('meow_logo_white.png',      'image/png',  null);
 const brandIcon = loadAssetOrFallback('meow_icon_white.png',      'image/png',  null);
+const brandFont = loadAssetOrFallback('LogoSCUnboundedSans-latin.woff2', 'font/woff2', null);
 
 let html = fs.readFileSync(tplPath, 'utf8');
 html = html.replaceAll('__BASE64_BAREBONE__',   barebone.uri);
@@ -214,6 +215,7 @@ html = html.replaceAll('__BASE64_LIT__',        lit.uri);
 html = html.replaceAll('__BASE64_WIREFRAME__',  wireframe.uri);
 html = html.replaceAll('__BASE64_BRAND_LOGO__', brandLogo.uri);
 html = html.replaceAll('__BASE64_BRAND_ICON__', brandIcon.uri);
+html = html.replaceAll('__BASE64_BRAND_FONT__', brandFont.uri);
 html = html.replaceAll('__BASE64_HERO_KB__',    heroKb.uri);
 html = html.replace('__INLINE_ONEMORETHINK_TABS_ENGINE__', () =>
   fs.readFileSync(path.join(assetsDir, 'onemorethink-tabs-engine.js'), 'utf8')

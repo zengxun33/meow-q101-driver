@@ -1,6 +1,6 @@
 {
-  "version": "1.4.7",
-  "updatedAt": "2026-12-10",
+  "version": "1.4.8",
+  "updatedAt": "2026-12-11",
   "htmlFile": "STARBUFF_Q101_WebDriver.html",
-  "notes": "启动页 START 按钮升级为 Lumen GlassLens WebGL2 实时折射光学透镜组件（含 MIT 开源致谢）"
+  "notes": "启动页 Meow Studio、START 按钮及主界面左上角 Meow Studio 品牌字体升级为离线内嵌「标小智无界黑」(LogoSCUnboundedSans WOFF2 子集，仅 12.6 KB，含 SIL OFL 1.1 声明)"
 }
