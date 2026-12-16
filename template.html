@@ -1414,6 +1414,34 @@
   }
 
   /* 8-Color Studio Backlight Swatches (Single Tactile Row) */
+  #colorGlassCard .card-header { flex-wrap: wrap; }
+  .white-options {
+    display: flex;
+    padding: 2px;
+    gap: 2px;
+    border-radius: 9px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+  }
+  .white-options button {
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    padding: 4px 8px;
+    border-radius: 6px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    border: 0;
+    background: transparent;
+  }
+  .white-options button:hover { background: var(--bg-hover); }
+  .white-options button[aria-pressed="true"] { background: #2088ff; color: #fff; }
+  .white-options button:focus-visible { outline: 2px solid #69b4ff; }
+  #colorGlassCard .slider-block { min-width: 0; }
+  #colorGlassCard .swatch-btn { width: clamp(21px, 2.1vw, 28px); height: auto; aspect-ratio: 1; }
+  #colorGlassCard .palette-row { gap: 5px; flex-wrap: wrap; }
+  #colorGlassCard .params-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+
   .palette-row {
     display: flex;
     align-items: center;
@@ -3295,15 +3323,29 @@ float orbContentCoverage(vec3 surface, float time) {
         <div class="card card-balanced" id="colorGlassCard">
           <div class="card-header">
             <div class="card-title">颜色</div>
+            <div class="white-options" role="group" aria-label="主键区白光">
+              <button type="button" data-white="warm" aria-pressed="false">暖白</button>
+              <button type="button" data-white="neutral" aria-pressed="false">中性白</button>
+              <button type="button" data-white="cool" aria-pressed="false">冷白</button>
+            </div>
             <span class="card-sub" id="lightColorHex">#4CE6FF</span>
           </div>
           <div class="palette-row" id="paletteGrid" role="group" aria-label="预设背光颜色"></div>
-          <div class="slider-block">
-            <div class="slider-row">
-              <span>色相</span>
-              <span class="slider-val" id="valHue">189°</span>
+          <div class="params-grid">
+            <div class="slider-block">
+              <div class="slider-row">
+                <span>色相</span>
+                <span class="slider-val" id="valHue">189°</span>
+              </div>
+              <input type="range" class="hue-slider" id="rngHue" min="0" max="360" value="189" aria-label="背光色相" />
             </div>
-            <input type="range" class="hue-slider" id="rngHue" min="0" max="360" value="189" aria-label="背光色相" />
+            <div class="slider-block">
+              <div class="slider-row">
+                <span>饱和度</span>
+                <span class="slider-val" id="valSat">70%</span>
+              </div>
+              <input type="range" id="rngSat" min="0" max="255" step="1" value="179" aria-label="背光饱和度" />
+            </div>
           </div>
 
           <div class="card-divider"></div>
@@ -4067,6 +4109,11 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     { id: 'amber',  name: '琥珀暖金', hex: '#FFC845', rgb: [255, 200, 69],  hue: 42,  sat: 0.73 },
     { id: 'frost',  name: '霜雪冷白', hex: '#E4F4FF', rgb: [228, 244, 255], hue: 204, sat: 0.11 }
   ];
+
+  // Colour targets, not measured LED temperatures. Keep the side palette indexes stable.
+  const WHITE_TONES = {
+    warm: { h: 31, s: 74 }, neutral: { h: 0, s: 0 }, cool: { h: 204, s: 28 }
+  };
 
   const BINDING_LIBRARY = {
     basic: [
@@ -5887,6 +5934,23 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     return viaQueue;
   }
 
+  // VIA still uses ten levels. Only the new image uses the calibrated transfer table.
+  const MEOW_LEVELS = [0, 3, 8, 16, 29, 48, 75, 113, 165, 234];
+  function hasMeowRgb() {
+    return SIDE_HW.supported && SIDE_HW.version === '3.1.101';
+  }
+
+  function refreshMainBrightness() {
+    const level = STATE.viaBrightness;
+    const meow = hasMeowRgb();
+    STATE.brightness = meow ? MEOW_LEVELS[level] / 234 : level / 9;
+    const label = document.getElementById('valBrightness');
+    label.textContent = meow
+      ? `${level}/9 · ${Math.round(STATE.brightness * 100)}%`
+      : `${Math.round(STATE.brightness * 100)}%`;
+    label.title = meow ? 'Meow RGB · 相对最高档的输出比例，非实测照度' : 'VIA 亮度档位比例';
+  }
+
   function scheduleViaSave(channel = 3) {
     if (viaSaveTimer) clearTimeout(viaSaveTimer);
     viaSaveTimer = setTimeout(() => {
@@ -5905,6 +5969,8 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
           ? `已同步灯效 #${String(eff.id).padStart(2, '0')} ${eff.name} · 键盘已响应 ✓`
           : `已发送 #${String(eff.id).padStart(2, '0')} ${eff.name}（等待键盘响应）`);
       });
+      // Re-send the selected colour on entry to solid mode. Legacy images keep their original behaviour.
+      if (eff.id === 6 && hasMeowRgb()) syncLightingToHardware('color');
       scheduleViaSave(3);
     } else if (changed === 'brightness') {
       sendViaPacket([0x07, 3, 1, STATE.viaBrightness]).then((resp) => {
@@ -5920,7 +5986,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
       if (viaColorThrottleTimer) clearTimeout(viaColorThrottleTimer);
       viaColorThrottleTimer = setTimeout(() => {
         const col = getActiveColor();
-        const qmkHue = Math.round(((col.hue % 360) / 360) * 255);
+        const qmkHue = Math.round((col.hue / 360) * 255);
         const qmkSat = Math.round((col.sat ?? 0.8) * 255);
         sendViaPacket([0x07, 3, 4, qmkHue, qmkSat]).then((resp) => {
           if (resp) setHidHint(`已同步颜色 ${col.hex} (H:${qmkHue} S:${qmkSat}) · 键盘已响应 ✓`);
@@ -5971,11 +6037,10 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     }
     if (rBri && rBri[0] === 0x08 && rBri[3] <= 9) {
       STATE.viaBrightness = rBri[3];
-      STATE.brightness = STATE.viaBrightness / 9;
       const rngBri = document.getElementById('rngBrightness');
       rngBri.value = STATE.viaBrightness;
       updateSliderFill(rngBri);
-      document.getElementById('valBrightness').textContent = `${Math.round(STATE.brightness * 100)}%`;
+      refreshMainBrightness();
     }
     if (rSpd && rSpd[0] === 0x08 && rSpd[3] <= 4) {
       STATE.viaSpeed = rSpd[3];
@@ -5986,7 +6051,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     }
     if (rCol && rCol[0] === 0x08) {
       const hueDeg = Math.round((rCol[3] / 255) * 360);
-      const satNorm = Math.max(0.05, rCol[4] / 255);
+      const satNorm = rCol[4] / 255;
       const rgb = hsvToRgb(hueDeg, satNorm, 1.0);
       const hex = rgbToHex(rgb[0], rgb[1], rgb[2]);
       STATE.customColor = { name: `实机色 ${hueDeg}°`, hex, rgb, hue: hueDeg, sat: satNorm };
@@ -5996,6 +6061,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     renderLightModeGrid();
     applyThemeAccent();
     await probeSideLedExtension();
+    refreshMainBrightness();
     updateConnectionUI(true);
     setHidHint(viaProtocolVer
       ? `握手成功 (VIA v${viaProtocolVer} · Report#${viaReportId}/${viaReportLen}B${SIDE_HW.supported ? ` · 侧灯 v${SIDE_HW.version}` : ''})，已读取实机当前灯效！`
@@ -6171,6 +6237,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
       const prevPct = SIDE_HW.batteryPercent;
       SIDE_HW.supported = true;
       SIDE_HW.version = info.version;
+      refreshMainBrightness();
       SIDE_HW.nativeEffects = info.nativeEffects;
       SIDE_HW.batteryPercent = info.batteryPercent;
       SIDE_HW.connection = info.connection;
@@ -6268,6 +6335,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     stopTelemetryPolling();
     SIDE_HW.supported = false;
     SIDE_HW.version = null;
+    refreshMainBrightness();
     SIDE_HW.nativeEffects = false;
     SIDE_HW.batteryPercent = null;
     SIDE_HW.connection = null;
@@ -6282,6 +6350,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     if (info && (info.usbControl || info.rfControl)) {
       SIDE_HW.supported = true;
       SIDE_HW.version = info.version;
+      refreshMainBrightness();
       SIDE_HW.nativeEffects = info.nativeEffects;
       SIDE_HW.batteryPercent = info.batteryPercent;
       SIDE_HW.connection = info.connection;
@@ -6469,7 +6538,9 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     nativeLinkAwake = (typeof st.linkAwake === 'boolean') ? st.linkAwake : nativeConnected;
     viaProtocolVer = st.viaVersion || 0;
     SIDE_HW.supported = Boolean(st.sideSupported);
+    const previousVersion = SIDE_HW.version;
     SIDE_HW.version = st.sideVersion || null;
+    if (previousVersion !== SIDE_HW.version) refreshMainBrightness();
     SIDE_HW.nativeEffects = Boolean(st.sideNativeEffects);
     SIDE_HW.batteryPercent = (typeof st.batteryPercent === 'number' && st.batteryPercent >= 0) ? st.batteryPercent : null;
     SIDE_HW.connection = st.connection || 'usb';
@@ -6481,11 +6552,10 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
       }
       if (typeof st.viaBrightness === 'number' && st.viaBrightness >= 0 && st.viaBrightness <= 9) {
         STATE.viaBrightness = st.viaBrightness;
-        STATE.brightness = STATE.viaBrightness / 9;
         const rngBri = document.getElementById('rngBrightness');
         rngBri.value = STATE.viaBrightness;
         updateSliderFill(rngBri);
-        document.getElementById('valBrightness').textContent = `${Math.round(STATE.brightness * 100)}%`;
+        refreshMainBrightness();
       }
       if (typeof st.viaSpeed === 'number' && st.viaSpeed >= 0 && st.viaSpeed <= 4) {
         STATE.viaSpeed = st.viaSpeed;
@@ -6496,7 +6566,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
       }
       if (typeof st.viaHue === 'number' && st.viaHue >= 0 && typeof st.viaSat === 'number' && st.viaSat >= 0) {
         const hueDeg = Math.round((st.viaHue / 255) * 360);
-        const satNorm = Math.max(0.05, st.viaSat / 255);
+        const satNorm = st.viaSat / 255;
         const rgb = hsvToRgb(hueDeg, satNorm, 1.0);
         const hex = rgbToHex(rgb[0], rgb[1], rgb[2]);
         STATE.customColor = { name: `实机色 ${hueDeg}°`, hex, rgb, hue: hueDeg, sat: satNorm };
@@ -6714,6 +6784,17 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
       updateSliderFill(hueEl);
     }
     if (valHueEl) valHueEl.textContent = `${Math.round(p.hue)}°`;
+    const satEl = document.getElementById('rngSat');
+    satEl.value = Math.round(p.sat * 255);
+    document.getElementById('valSat').textContent = `${Math.round(p.sat * 100)}%`;
+    satEl.setAttribute('aria-valuetext', document.getElementById('valSat').textContent);
+    updateSliderFill(satEl);
+    document.querySelectorAll('[data-white]').forEach(btn => {
+      const target = WHITE_TONES[btn.dataset.white];
+      const match = Math.round(p.sat * 255) === target.s &&
+        (target.s === 0 || Math.round(p.hue / 360 * 255) === Math.round(target.h / 360 * 255));
+      btn.setAttribute('aria-pressed', String(match));
+    });
   }
 
   let hoverHudHideTimer = null;
@@ -6863,11 +6944,11 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     paletteGrid.appendChild(btn);
   });
 
-  document.getElementById('rngHue').addEventListener('input', (e) => {
-    const hue = Number(e.target.value);
-    const rgb = hsvToRgb(hue, 0.78, 1.0);
-    const hex = rgbToHex(rgb[0], rgb[1], rgb[2]);
-    STATE.customColor = { name: `自定义 ${hue}°`, hex, rgb, hue, sat: 0.78 };
+  function selectMainColour(hue, satByte) {
+    const sat = satByte / 255;
+    const rgb = hsvToRgb(hue, sat, 1.0);
+    const hex = rgbToHex(...rgb);
+    STATE.customColor = { name: satByte ? `自定义 ${hue}°` : '中性白', hex, rgb, hue, sat };
     paletteGrid.querySelectorAll('.swatch-btn').forEach(b => b.classList.remove('active'));
     applyThemeAccent();
     updateStatusHUD();
@@ -6876,14 +6957,25 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
       if (sideBriTimer) clearTimeout(sideBriTimer);
       sideBriTimer = setTimeout(() => syncSideBarToHardware(), 60);
     }
+  }
+
+  document.querySelectorAll('[data-white]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const tone = WHITE_TONES[btn.dataset.white];
+      selectMainColour(tone.h, tone.s);
+    });
+  });
+  document.getElementById('rngHue').addEventListener('input', e => {
+    selectMainColour(Number(e.target.value), Number(document.getElementById('rngSat').value));
+  });
+  document.getElementById('rngSat').addEventListener('input', e => {
+    selectMainColour(Number(document.getElementById('rngHue').value), Number(e.target.value));
   });
 
   document.getElementById('rngBrightness').addEventListener('input', (e) => {
     STATE.viaBrightness = Number(e.target.value);
-    STATE.brightness = STATE.viaBrightness / 9;
-    const pct = Math.round(STATE.brightness * 100);
+    refreshMainBrightness();
     updateSliderFill(e.target);
-    document.getElementById('valBrightness').textContent = `${pct}%`;
     updateStatusHUD();
     syncLightingToHardware('brightness');
   });
