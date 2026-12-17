@@ -72,7 +72,7 @@ namespace StarbuffQ101Driver
         public int ViaSpeed = 2;        // 0..4
     }
 
-    internal sealed class NativeHidDaemon : IDisposable
+    internal sealed partial class NativeHidDaemon : IDisposable
     {
         private readonly object ioLock = new object();
         private readonly object logLock = new object();
@@ -407,6 +407,7 @@ namespace StarbuffQ101Driver
                 try { hidHandle.Dispose(); } catch { }
                 hidHandle = null;
             }
+            ForgetMusicDevice();
             bool wasConnected = Connected;
             Connected = false;
             LinkAwake = false;
@@ -812,6 +813,7 @@ namespace StarbuffQ101Driver
                 {
                     if (!EnsureConnectedAndSync(false, false)) return null;
                 }
+                if (music != null && req32[0] == 7 && req32[1] == 3) StopMusicLocked(false);
                 byte[] rep = ExchangeLocked(req32, 650, 2);
                 // Keep cached VIA Channel 3 mirror up to date when UI modifies lighting!
                 if (req32[0] == 0x07 && req32[1] == 3)
@@ -894,7 +896,7 @@ namespace StarbuffQ101Driver
             lock (ioLock)
             {
                 return string.Format(CultureInfo.InvariantCulture,
-                    "{{\"nativeDaemon\":true,\"connected\":{0},\"linkAwake\":{1},\"sideLeaseConfirmed\":{2},\"viaVersion\":{3},\"sideSupported\":{4},\"sideVersion\":\"{5}\"," +
+                    "{{\"nativeDaemon\":true,\"mainAudio\":true,\"audioSettings\":{21},\"connected\":{0},\"linkAwake\":{1},\"sideLeaseConfirmed\":{2},\"viaVersion\":{3},\"sideSupported\":{4},\"sideVersion\":\"{5}\"," +
                     "\"sideNativeEffects\":{6},\"batteryPercent\":{7},\"connection\":\"{8}\",\"sideActive\":{9}," +
                     "\"viaEffect\":{10},\"viaBrightness\":{11},\"viaSpeed\":{12},\"viaHue\":{13},\"viaSat\":{14}," +
                     "\"sideCfg\":{{\"mode\":\"{15}\",\"colorIdx\":{16},\"r\":{17},\"g\":{18},\"b\":{19},\"brightness\":{20}}}}}",
@@ -902,7 +904,7 @@ namespace StarbuffQ101Driver
                     ViaVersion, SideSupported ? "true" : "false", SideVersion ?? "",
                     SideNativeEffects ? "true" : "false", BatteryPercent, ConnectionMode ?? "usb", SideActive ? "true" : "false",
                     ViaEffect, ViaBrightness, ViaSpeedVal, ViaHue, ViaSat,
-                    SideCfg.Mode, SideCfg.ColorIdx, SideCfg.R, SideCfg.G, SideCfg.B, SideCfg.Brightness);
+                    SideCfg.Mode, SideCfg.ColorIdx, SideCfg.R, SideCfg.G, SideCfg.B, SideCfg.Brightness, MusicState());
             }
         }
 
@@ -1133,7 +1135,7 @@ namespace StarbuffQ101Driver
         {
             disposed = true;
             try { wakeSignal.Set(); } catch { }
-            lock (ioLock) { CloseHandleLocked(); }
+            lock (ioLock) { StopMusicLocked(true); CloseHandleLocked(); }
             try { wakeSignal.Dispose(); } catch { }
         }
     }
@@ -1141,6 +1143,22 @@ namespace StarbuffQ101Driver
     /* =========================================================================
      * HIDDEN MESSAGE-ONLY WINDOW FOR OS POWER / DISPLAY / DEVICE / KEY WAKEUPS
      * ========================================================================= */
+    // Raw Input may arrive before GetAsyncKeyState updates. Match right
+    // modifiers via E0 and remember only this chord, never the typed stream.
+    internal sealed class BatteryShortcut
+    {
+        private bool rightControl, rightAlt, bHeld;
+        internal bool Process(int key, bool extended, bool up, bool bothAsync)
+        {
+            if (key == 0xA3 || (extended && key == 0x11)) rightControl = !up;
+            if (key == 0xA5 || (extended && key == 0x12)) rightAlt = !up;
+            if (key != 0x42) return false;
+            bool fire = !up && !bHeld && ((rightControl && rightAlt) || bothAsync);
+            bHeld = !up;
+            return fire;
+        }
+    }
+
     internal sealed class DaemonHiddenForm : Form
     {
         private const int WM_POWERBROADCAST = 0x0218;
@@ -1224,7 +1242,7 @@ namespace StarbuffQ101Driver
         private IntPtr powerNotifyHandle = IntPtr.Zero;
         private DateTime lastInputTriggerUtc = DateTime.MinValue;
         private DateTime lastDeviceTriggerUtc = DateTime.MinValue;
-        private DateTime lastBatteryPeekUtc = DateTime.MinValue;
+        private readonly BatteryShortcut batteryShortcut = new BatteryShortcut();
 
         public Action<string, bool> OnWakeSignal;
         public Func<bool> ShouldTriggerOnKeyActivity;
@@ -1252,7 +1270,7 @@ namespace StarbuffQ101Driver
 
             try
             {
-                // Passive keyboard activity notification (never reads or logs keycodes — ONLY detects 2.4G wakeup!)
+                // Device wake and the right-side battery shortcut only. Do not retain typed text.
                 RAWINPUTDEVICE[] rid = new RAWINPUTDEVICE[1];
                 rid[0].usUsagePage = 0x01; // Generic Desktop
                 rid[0].usUsage = 0x06;     // Keyboard
@@ -1288,20 +1306,12 @@ namespace StarbuffQ101Driver
                     if (res != unchecked((uint)-1) && res > 0 && raw.header.dwType == RIM_TYPEKEYBOARD)
                     {
                         bool isUp = (raw.keyboard.Flags & RI_KEY_BREAK) != 0;
-                        if (raw.keyboard.VKey == VK_B && !isUp)
-                        {
-                            bool rCtrl = (GetAsyncKeyState(VK_RCONTROL) & 0x8000) != 0;
-                            bool rAlt = (GetAsyncKeyState(VK_RMENU) & 0x8000) != 0;
-                            if (rCtrl && rAlt)
-                            {
-                                triggeredPeek = true;
-                                if ((now - lastBatteryPeekUtc).TotalMilliseconds >= 350)
-                                {
-                                    lastBatteryPeekUtc = now;
-                                    if (OnBatteryPeekHotkey != null) OnBatteryPeekHotkey();
-                                }
-                            }
-                        }
+                        int key = raw.keyboard.VKey;
+                        bool held = key == VK_B && !isUp &&
+                            (GetAsyncKeyState(VK_RCONTROL) & 0x8000) != 0 &&
+                            (GetAsyncKeyState(VK_RMENU) & 0x8000) != 0;
+                        triggeredPeek = batteryShortcut.Process(key, (raw.keyboard.Flags & 2) != 0, isUp, held);
+                        if (triggeredPeek && OnBatteryPeekHotkey != null) OnBatteryPeekHotkey();
                     }
                 }
                 catch { }
@@ -2258,6 +2268,7 @@ namespace StarbuffQ101Driver
                     });
                 }
 
+                uiInvoker.BeginInvoke((Action)(() => SignalUpdateReady(args)));
                 Application.Run();
                 Cleanup();
             }
@@ -2389,6 +2400,44 @@ namespace StarbuffQ101Driver
 
                 ctx.Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
                 ctx.Response.Headers["Pragma"] = "no-cache";
+                // Never expose desktop installation to cross-origin requests or wildcard CORS.
+                if (rawPath.Equals("/api/desktop-update",StringComparison.OrdinalIgnoreCase) ||
+                    rawPath.Equals("/api/check-update",StringComparison.OrdinalIgnoreCase))
+                {
+                    var req=ctx.Request;
+                    if (!UpdateCore.LocalRequest(req.HttpMethod,req.Url.Authority,req.Headers["Origin"],
+                        req.Headers["X-Meow-Update"],Port) || req.ContentLength64>0 || req.HasEntityBody)
+                    {
+                        WriteBytes(ctx.Response,403,"text/plain",new byte[0]);
+                        return;
+                    }
+                    string result = rawPath.Equals("/api/check-update",StringComparison.OrdinalIgnoreCase) ?
+                        CheckAndApplyHotUpdate(false, true) : (BeginDesktopUpdate() ? "{\"ok\":true}" : "{\"ok\":false}");
+                    WriteBytes(ctx.Response,200,"application/json; charset=utf-8",Encoding.UTF8.GetBytes(result));
+                    return;
+                }
+                // Spectrum data and capture activation stay inside this local driver window.
+                if (rawPath.Equals("/api/main-audio", StringComparison.OrdinalIgnoreCase))
+                {
+                    var req = ctx.Request;
+                    string origin = "http://127.0.0.1:" + Port;
+                    if (req.Url.Authority != "127.0.0.1:" + Port || req.Headers["X-Meow-Main"] != "1" ||
+                        (!string.IsNullOrEmpty(req.Headers["Origin"]) && req.Headers["Origin"] != origin))
+                    {
+                        WriteBytes(ctx.Response, 403, "text/plain", new byte[0]);
+                        return;
+                    }
+                    if (req.HttpMethod == "POST")
+                    {
+                        MusicSettings settings = req.ContentLength64 >= 0 && req.ContentLength64 <= 64 ?
+                            MusicSettings.Parse(ReadRequestBody(req)) : null;
+                        if (settings == null) { WriteBytes(ctx.Response, 400, "text/plain", new byte[0]); return; }
+                        hidDaemon.SetMusic(settings);
+                    }
+                    else if (req.HttpMethod != "GET") { WriteBytes(ctx.Response, 405, "text/plain", new byte[0]); return; }
+                    WriteBytes(ctx.Response, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(hidDaemon.ReadMusic()));
+                    return;
+                }
                 ctx.Response.Headers["Access-Control-Allow-Origin"] = "*";
                 ctx.Response.Headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS";
                 ctx.Response.Headers["Access-Control-Allow-Headers"] = "Content-Type";
@@ -2446,18 +2495,15 @@ namespace StarbuffQ101Driver
                 if (rawPath.Equals("/api/version", StringComparison.OrdinalIgnoreCase))
                 {
                     string ver = GetLocalVersion();
+                    var next = pending;
                     string json = "{\"version\":\"" + EscapeJson(ver) +
                                   "\",\"host\":\"STARBUFF_Q101_Driver.exe\",\"nativeHid\":true,\"port\":" + Port +
                                   ",\"autoStart\":" + (IsAutoStartEnabled() ? "true" : "false") +
+                                  ",\"desktopVersion\":\""+UpdateCore.NativeVersion+"\",\"manualUpdate\":true" +
+                                  ",\"desktopUpdate\":\""+(next==null?"":next.version)+"\"" +
+                                  ",\"updating\":"+(Volatile.Read(ref applying)!=0?"true":"false")+
                                   ",\"hasRemoteUrl\":" + (!string.IsNullOrWhiteSpace(RemoteManifestUrl) ? "true" : "false") + "}";
                     WriteBytes(ctx.Response, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json));
-                    return;
-                }
-
-                if (rawPath.Equals("/api/check-update", StringComparison.OrdinalIgnoreCase))
-                {
-                    string resultJson = CheckAndApplyHotUpdate(false);
-                    WriteBytes(ctx.Response, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(resultJson));
                     return;
                 }
 
@@ -2529,107 +2575,126 @@ namespace StarbuffQ101Driver
             return (s ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "").Replace("\n", " ");
         }
 
-        private static bool IsNewerVersion(string remoteVer, string localVer)
+        private static volatile UpdateCore.Release pending;
+        private static int applying;
+
+        private static void SignalUpdateReady(string[] args)
         {
-            if (string.IsNullOrWhiteSpace(remoteVer)) return false;
-            string rClean = remoteVer.Trim().TrimStart('v', 'V');
-            string lClean = (localVer ?? "0.0.0").Trim().TrimStart('v', 'V');
-            if (string.Equals(rClean, lClean, StringComparison.OrdinalIgnoreCase)) return false;
-            string[] rp = rClean.Split('.');
-            string[] lp = lClean.Split('.');
-            int n = Math.Max(rp.Length, lp.Length);
-            for (int i = 0; i < n; i++)
+            Guid token;
+            if (args.Length < 2 || args[0] != "--update-ready" || !Guid.TryParseExact(args[1],"N",out token)) return;
+            try
             {
-                int rv = 0, lv = 0;
-                if (i < rp.Length) int.TryParse(Regex.Match(rp[i], "\\d+").Value, out rv);
-                if (i < lp.Length) int.TryParse(Regex.Match(lp[i], "\\d+").Value, out lv);
-                if (rv > lv) return true;
-                if (rv < lv) return false;
+                using (var ready = EventWaitHandle.OpenExisting(@"Local\MeowQ101Ready-" + token.ToString("N")))
+                    ready.Set();
             }
-            return false;
+            catch (WaitHandleCannotBeOpenedException) { }
         }
 
-        private static string CheckAndApplyHotUpdate(bool showDialog)
+        private static string CheckAndApplyHotUpdate(bool showDialog, bool manual = false)
         {
             lock (updateLock)
             {
-                LoadConfig();
-                string curVer = GetLocalVersion();
-                if (string.IsNullOrWhiteSpace(RemoteManifestUrl))
-                {
-                    string msg = "当前版本 v" + curVer + "（本机直接替换 STARBUFF_Q101_WebDriver.html 即可热更新；如需云端推送可在 update-config.json 填写 remoteManifestUrl）";
-                    if (showDialog) MessageBox.Show(msg, AppName + " - 检查更新", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    return "{\"ok\":true,\"updated\":false,\"version\":\"" + EscapeJson(curVer) + "\",\"message\":\"" + EscapeJson(msg) + "\"}";
-                }
-
+                string current = GetLocalVersion();
                 try
                 {
-                    using (WebClient wc = new WebClient())
+                    if (Volatile.Read(ref applying) != 0) throw new IOException("正在更新，请稍候。");
+                    // An explicitly requested check is available even on a migrated
+                    // 1.4.5 installation. Never silently enable its background checks.
+                    string url = (manual || showDialog) && string.IsNullOrWhiteSpace(RemoteManifestUrl)
+                        ? UpdateCore.Feed : RemoteManifestUrl;
+                    if (string.IsNullOrWhiteSpace(url))
+                        throw new IOException("未设置更新源，请从发布页手动下载。");
+                    bool official = url == UpdateCore.Feed;
+                    byte[] manifest = UpdateCore.Download(url,65536,official);
+                    var r = UpdateCore.Parse(Encoding.UTF8.GetString(manifest),official);
+                    string local = current.Split('-')[0];
+                    if (UpdateCore.NeedsDesktop(r,UpdateCore.NativeVersion,local))
                     {
-                        wc.Encoding = Encoding.UTF8;
-                        wc.Headers["User-Agent"] = "MeowStudio-Q101-Driver/" + curVer;
-                        string manifestTxt = wc.DownloadString(RemoteManifestUrl);
-                        Match mVer = Regex.Match(manifestTxt, "\"version\"\\s*:\\s*\"([^\"]+)\"");
-                        Match mHtml = Regex.Match(manifestTxt, "\"htmlUrl\"\\s*:\\s*\"([^\"]+)\"");
-                        Match mSha = Regex.Match(manifestTxt, "\"sha256\"\\s*:\\s*\"([^\"]*)\"");
-                        if (!mVer.Success || !mHtml.Success) throw new Exception("远程 version.json 缺少 version 或 htmlUrl 字段。");
-
-                        string remoteVer = mVer.Groups[1].Value.Trim();
-                        string htmlUrl = mHtml.Groups[1].Value.Trim();
-                        string expectedSha = mSha.Success ? mSha.Groups[1].Value.Trim().ToLowerInvariant() : "";
-                        if (!IsNewerVersion(remoteVer, curVer))
-                        {
-                            string msg = "已是最新版本 v" + curVer + "。";
-                            if (showDialog) MessageBox.Show(msg, AppName + " - 检查更新", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                            return "{\"ok\":true,\"updated\":false,\"version\":\"" + EscapeJson(curVer) + "\",\"message\":\"" + EscapeJson(msg) + "\"}";
-                        }
-
-                        byte[] newHtml = wc.DownloadData(htmlUrl);
-                        if (newHtml.Length < 10000) throw new Exception("下载的 HTML 文件异常过小。");
-                        if (!string.IsNullOrEmpty(expectedSha))
-                        {
-                            using (SHA256 sha = SHA256.Create())
-                            {
-                                string actualSha = BitConverter.ToString(sha.ComputeHash(newHtml)).Replace("-", "").ToLowerInvariant();
-                                if (actualSha != expectedSha) throw new Exception("SHA-256 校验不匹配。");
-                            }
-                        }
-
-                        string targetHtml = Path.Combine(BaseDir, "STARBUFF_Q101_WebDriver.html");
-                        string tmpHtml = targetHtml + ".tmp";
-                        File.WriteAllBytes(tmpHtml, newHtml);
-                        if (File.Exists(targetHtml)) File.Copy(targetHtml, targetHtml + ".bak", true);
-                        File.Copy(tmpHtml, targetHtml, true);
-                        File.Delete(tmpHtml);
-                        File.WriteAllText(Path.Combine(BaseDir, "version.json"), manifestTxt, Encoding.UTF8);
-
-                        UpdateTrayStatusText();
-                        string okMsg = "已热更新至 v" + remoteVer + "！按 F5 刷新界面即可生效，无需重装 EXE。";
-                        if (showDialog)
-                        {
-                            MessageBox.Show(okMsg, AppName + " - 热更新完成", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                        }
-                        else if (trayIcon != null)
-                        {
-                            RunOnUi(() =>
-                            {
-                                try
-                                {
-                                    trayIcon.ShowBalloonTip(3500, AppName + " 已自动热更新至 v" + remoteVer, "新版前端界面已完成 SHA-256 校验，刷新或重新打开窗口即可生效。", ToolTipIcon.Info);
-                                }
-                                catch { }
-                            });
-                        }
-                        return "{\"ok\":true,\"updated\":true,\"version\":\"" + EscapeJson(remoteVer) + "\",\"message\":\"" + EscapeJson(okMsg) + "\"}";
+                        bool notify = pending == null || pending.version != r.version;
+                        pending = r;
+                        if (showDialog) BeginDesktopUpdate();
+                        else if (notify) RunOnUi(() => {
+                            if (trayIcon!=null) trayIcon.ShowBalloonTip(5000,"Meow Studio v"+r.version+" 可用",
+                                "打开驱动，点击「更新」安装新版桌面程序。",ToolTipIcon.Info);
+                        });
+                        return "{\"ok\":true,\"desktop\":true,\"version\":\"" + r.version + "\"}";
                     }
+                    pending = null;
+                    if (UpdateCore.Stable(r.version) <= UpdateCore.Stable(local) ||
+                        UpdateCore.Stable(r.version) < UpdateCore.Stable(UpdateCore.NativeVersion))
+                    {
+                        if (showDialog) MessageBox.Show("已是最新版本 v"+current+"。",AppName);
+                        return "{\"ok\":true,\"updated\":false,\"version\":\""+EscapeJson(current)+"\"}";
+                    }
+                    // Preserve HTML-only hot updates for a compatible runtime.
+                    byte[] data = UpdateCore.Download(r.htmlUrl,UpdateCore.MaxPackage,official);
+                    if (data.Length < 10000) throw new IOException("界面文件过小。");
+                    UpdateCore.Verify(data,r.sha256);
+                    UpdateCore.Install(BaseDir,new[]{UpdateCore.Page,UpdateCore.Manifest},new[]{data,manifest},null);
+                    UpdateTrayStatusText();
+                    if (showDialog) MessageBox.Show("界面已更新至 v"+r.version+"。",AppName);
+                    else RunOnUi(() => {
+                        if (trayIcon!=null) trayIcon.ShowBalloonTip(3500,AppName,"界面已更新至 v"+r.version+"。",ToolTipIcon.Info);
+                    });
+                    return "{\"ok\":true,\"updated\":true,\"version\":\""+r.version+"\"}";
                 }
-                catch (Exception ex)
+                catch (Exception e)
                 {
-                    string errMsg = "检查更新失败：" + ex.Message;
-                    if (showDialog) MessageBox.Show(errMsg, AppName + " - 更新提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return "{\"ok\":false,\"updated\":false,\"version\":\"" + EscapeJson(curVer) + "\",\"message\":\"" + EscapeJson(errMsg) + "\"}";
+                    if (showDialog) MessageBox.Show(e.Message,AppName,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                    return "{\"ok\":false,\"message\":\""+EscapeJson(e.Message)+"\"}";
                 }
             }
+        }
+
+        // No client-controlled URL, file path or command line. This also runs
+        // when the user chooses Check for updates from the native tray menu.
+        static bool BeginDesktopUpdate()
+        {
+            var release = pending;
+            if (release==null || (!string.IsNullOrWhiteSpace(RemoteManifestUrl) && RemoteManifestUrl!=UpdateCore.Feed) ||
+                Interlocked.CompareExchange(ref applying,1,0)!=0) return false;
+            Task.Run(() => {
+                bool handingOff = false;
+                try
+                {
+                    if (MessageBox.Show("将桌面驱动更新至 v"+release.version+" 并重启？\n\n保留配置和快捷方式，键盘固件不会改变。",
+                        AppName, MessageBoxButtons.OKCancel,MessageBoxIcon.Information,
+                        MessageBoxDefaultButton.Button2) != DialogResult.OK) return;
+                    if (Process.GetProcessesByName("MQ80-CS836B-V0109-20241220-Updater").Length>0)
+                        throw new IOException("请在键盘固件升级结束后关闭刷机工具，再更新桌面驱动。");
+                    var data = UpdateCore.Download(release.upgradeUrl,release.upgradeSize,true);
+                    if (data.Length!=release.upgradeSize) throw new IOException("升级助手下载不完整。");
+                    UpdateCore.Verify(data,release.upgradeSha256);
+                    string dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                        "MeowStudio","Q101","Updates",release.version);
+                    Directory.CreateDirectory(dir);
+                    string file=Path.Combine(dir,UpdateCore.Helper);
+                    if (File.Exists(file) && (File.GetAttributes(file) & FileAttributes.ReparsePoint)!=0)
+                        throw new IOException("更新缓存路径异常。");
+                    File.WriteAllBytes(file,data);
+                    string token=Guid.NewGuid().ToString("N");
+                    using (var ready=new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\MeowQ101Apply-"+token))
+                    using (var locked=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read))
+                    {
+                        UpdateCore.Verify(File.ReadAllBytes(file),release.upgradeSha256);
+                        using (var child=Process.Start(new ProcessStartInfo {
+                            FileName=file, WorkingDirectory=dir, UseShellExecute=false,
+                            Arguments="--from-driver "+Process.GetCurrentProcess().Id+" "+token }))
+                        {
+                            if (!ready.WaitOne(20000) || child.HasExited)
+                                throw new IOException("升级助手未就绪，当前驱动将保持运行。");
+                            handingOff=true;
+                            RunOnUi(() => Application.Exit());
+                        }
+                    }
+                }
+                catch (Exception e)
+                {
+                    MessageBox.Show("更新未完成。\n"+e.Message,AppName,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                }
+                finally { if (!handingOff) Interlocked.Exchange(ref applying,0); }
+            });
+            return true;
         }
 
         private static string FindChromiumBrowser()
@@ -2927,7 +2992,7 @@ namespace StarbuffQ101Driver
                 new TrayFlyoutForm.FlyoutItem
                 {
                     Id = "update",
-                    Label = "检查热更新",
+                    Label = "检查更新",
                     IconKey = "update",
                     OnClick = () => Task.Run(() => CheckAndApplyHotUpdate(true))
                 },

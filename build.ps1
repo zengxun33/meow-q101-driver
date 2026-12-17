@@ -34,12 +34,24 @@ if (-not (Test-Path $csc)) {
     throw ".NET Framework 4.x csc.exe not found under $env:WINDIR\Microsoft.NET"
 }
 
-$running = Get-Process -Name "STARBUFF_Q101_Driver" -ErrorAction SilentlyContinue
-if ($running) {
-    Write-Host "Stopping running STARBUFF_Q101_Driver.exe before recompiling..." -ForegroundColor Yellow
-    $running | Stop-Process -Force -ErrorAction SilentlyContinue
-    Start-Sleep -Milliseconds 600
+$running = Get-Process -Name "STARBUFF_Q101_Driver" -ErrorAction SilentlyContinue |
+    Where-Object { $_.Path -eq (Join-Path $Root "STARBUFF_Q101_Driver.exe") }
+if ($running) { throw "Exit the driver in this directory before building. Other installations are unaffected." }
+
+$verObj = Get-Content (Join-Path $Root "version.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+$ver = [string]$verObj.version
+if ($ver -notmatch '^\d{1,5}\.\d{1,5}\.\d{1,5}$' -or ([Version]$ver).ToString(3) -cne $ver) {
+    throw "Use a stable major.minor.patch version for desktop releases"
 }
+if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$ver") {
+    throw "Git tag does not match version.json"
+}
+$distDir = Join-Path $Root "dist"
+$privateDir = Join-Path $distDir 'compile'
+New-Item -ItemType Directory -Path $privateDir -Force | Out-Null
+$versionCs = Join-Path $privateDir 'BuildVersion.cs'
+Set-Content -LiteralPath $versionCs -Encoding ASCII -Value ('[assembly: System.Reflection.AssemblyVersion("' + $ver + '.0")]')
+$core = Join-Path $Root 'app\UpdateCore.cs'
 
 $icoPath = Join-Path $Root "app\meow_desktop.ico"
 $outExe  = Join-Path $Root "STARBUFF_Q101_Driver.exe"
@@ -50,18 +62,17 @@ $srcCs   = Join-Path $Root "app\Program.cs"
     ("/out:" + $outExe) `
     /r:System.Windows.Forms.dll `
     /r:System.Drawing.dll `
-    $srcCs
+    /r:System.Web.Extensions.dll `
+    $srcCs (Join-Path $Root "app\MainAudio.cs") $core $versionCs
 if ($LASTEXITCODE -ne 0) { throw "csc.exe failed with exit code $LASTEXITCODE" }
 
 Write-Host "Built $outExe ($([Math]::Round((Get-Item $outExe).Length / 1024, 1)) KB)" -ForegroundColor Green
 
 if ($Package) {
     Write-Host "[3/3] Packaging portable release ZIP into dist/..." -ForegroundColor Cyan
-    $verObj = Get-Content (Join-Path $Root "version.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-    $ver = if ($verObj.version) { $verObj.version } else { "dev" }
-    $distDir = Join-Path $Root "dist"
     $stageDir = Join-Path $distDir ("meow-q101-driver-v" + $ver)
-    if (Test-Path $stageDir) { Remove-Item $stageDir -Recurse -Force }
+    # Never recycle a potentially modified staging directory into a release ZIP.
+    if (Test-Path -LiteralPath $stageDir) { $stageDir = Join-Path $privateDir ([Guid]::NewGuid().ToString("N")) }
     New-Item -ItemType Directory -Force -Path (Join-Path $stageDir "app"), (Join-Path $stageDir "assets") | Out-Null
 
     Copy-Item (Join-Path $Root "STARBUFF_Q101_Driver.exe")     $stageDir
@@ -77,15 +88,34 @@ if ($Package) {
     if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
     Compress-Archive -Path (Join-Path $stageDir "*") -DestinationPath $zipPath -CompressionLevel Optimal
 
+    # One self-contained, versioned upgrade for both migration and subsequent installs.
+    # Embed only the web UI, local version and desktop executable, never settings or firmware.
+    $helper = Join-Path $distDir 'Meow-Q101-Upgrade.exe'
+    $hashCs = Join-Path $privateDir 'BuildHashes.cs'
+    $resources = @()
+    $digests = @()
+    foreach ($name in @("STARBUFF_Q101_WebDriver.html","version.json","STARBUFF_Q101_Driver.exe")) {
+        $item = Join-Path $stageDir $name
+        $resources += ("/resource:" + $item + "," + $name)
+        $digests += ('"' + (Get-FileHash -LiteralPath $item -Algorithm SHA256).Hash.ToLowerInvariant() + '"')
+    }
+    Set-Content -LiteralPath $hashCs -Encoding ASCII -Value ('internal static class BuildHashes { internal static readonly string[] Files = new string[]{' + ($digests -join ',') + '}; }')
+    & $csc /nologo /target:winexe /optimize+ ("/win32icon:" + $icoPath) ("/out:" + $helper) `
+        /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll @resources $core $versionCs $hashCs (Join-Path $Root "app\Upgrade.cs")
+    if ($LASTEXITCODE -ne 0) { throw "Upgrade helper compile failed" }
+    $helperSize = (Get-Item -LiteralPath $helper).Length
+    if ($helperSize -lt 10000 -or $helperSize -gt 24MB) { throw "Unsupported helper size" }
     $shaLines = @()
     $htmlSha = ""
-    foreach ($f in @($zipPath, (Join-Path $stageDir "STARBUFF_Q101_Driver.exe"), (Join-Path $stageDir "STARBUFF_Q101_WebDriver.html"))) {
+    foreach ($f in @($zipPath, $helper, (Join-Path $stageDir "STARBUFF_Q101_Driver.exe"), (Join-Path $stageDir "STARBUFF_Q101_WebDriver.html"))) {
         $h = (Get-FileHash -Path $f -Algorithm SHA256).Hash.ToLowerInvariant()
         $shaLines += ($h + "  " + (Split-Path -Leaf $f))
         if ((Split-Path -Leaf $f) -eq "STARBUFF_Q101_WebDriver.html") { $htmlSha = $h }
     }
     $shaPath = Join-Path $distDir "SHA256SUMS.txt"
-    Set-Content -Path $shaPath -Value $shaLines -Encoding UTF8
+    # Keep checksums readable by sha256sum and the release JSON by strict UTF-8 parsers.
+    $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+    [System.IO.File]::WriteAllText($shaPath, (($shaLines -join "`n") + "`n"), $utf8NoBom)
 
     # Generate cloud hot-update manifest (dist/version.json) with htmlUrl & verified SHA-256
     $releaseManifest = [ordered]@{
@@ -94,10 +124,15 @@ if ($Package) {
         htmlFile  = "STARBUFF_Q101_WebDriver.html"
         htmlUrl   = ("https://github.com/zengxun33/meow-q101-driver/releases/download/v" + $ver + "/STARBUFF_Q101_WebDriver.html")
         sha256    = $htmlSha
+        desktopVersion = $ver
+        upgradeUrl = ("https://github.com/zengxun33/meow-q101-driver/releases/download/v" + $ver + "/Meow-Q101-Upgrade.exe")
+        upgradeSha256 = (Get-FileHash -LiteralPath $helper -Algorithm SHA256).Hash.ToLowerInvariant()
+        upgradeSize = $helperSize
+        zipSha256 = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
         notes     = if ($verObj.notes) { $verObj.notes } else { "" }
     }
     $manifestPath = Join-Path $distDir "version.json"
-    Set-Content -Path $manifestPath -Value ($releaseManifest | ConvertTo-Json -Depth 4) -Encoding UTF8
+    [System.IO.File]::WriteAllText($manifestPath, ($releaseManifest | ConvertTo-Json -Depth 4), $utf8NoBom)
     Write-Host "Release package ready: $zipPath (hot-update manifest: $manifestPath)" -ForegroundColor Green
 } else {
     Write-Host "[3/3] Done! Double-click STARBUFF_Q101_Driver.exe on your desktop to launch." -ForegroundColor Green

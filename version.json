@@ -1,6 +1,6 @@
 {
-  "version": "1.4.8",
-  "updatedAt": "2026-12-11",
+  "version": "1.5.0",
+  "updatedAt": "2026-12-17",
   "htmlFile": "STARBUFF_Q101_WebDriver.html",
-  "notes": "启动页 Meow Studio、START 按钮及主界面左上角 Meow Studio 品牌字体升级为离线内嵌「标小智无界黑」(LogoSCUnboundedSans WOFF2 子集，仅 12.6 KB，含 SIL OFL 1.1 声明)"
+  "notes": "新增音乐律动、音频频谱和主键色板选项。旧版用户需在界面中运行一次升级助手，随后可以在驱动内更新桌面程序。键盘固件独立可选。"
 }

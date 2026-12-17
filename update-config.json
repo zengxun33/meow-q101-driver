@@ -2,5 +2,5 @@
   "port": 4179,
   "remoteManifestUrl": "https://github.com/zengxun33/meow-q101-driver/releases/latest/download/version.json",
   "autoCheckOnStartup": true,
-  "comment": "已默认对接 GitHub Releases 自动热更新通道：启动后 3 秒及每 6 小时后台静默检测新版本，校验 SHA-256 后自动热更新前端界面，无需重装 EXE。"
+  "comment": "默认在启动约 3 秒后及每 6 小时检查更新。兼容界面可热更新，桌面程序更新需要确认。不会刷写键盘固件。"
 }

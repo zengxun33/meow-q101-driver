@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Meow Studio · Q101 Keyboard Driver</title>
+<title>Meow Studio · Q101</title>
 <link rel="icon" type="image/png" href="__BASE64_BRAND_ICON__" />
 <style>
   @font-face {
@@ -1413,33 +1413,16 @@
     align-items: center;
   }
 
-  /* 8-Color Studio Backlight Swatches (Single Tactile Row) */
+  /* Main backlight swatches */
   #colorGlassCard .card-header { flex-wrap: wrap; }
-  .white-options {
-    display: flex;
-    padding: 2px;
-    gap: 2px;
-    border-radius: 9px;
-    background: var(--bg-surface);
-    border: 1px solid var(--border-subtle);
-  }
-  .white-options button {
-    font: inherit;
-    font-size: 11.5px;
-    font-weight: 500;
-    padding: 4px 8px;
-    border-radius: 6px;
-    color: var(--text-secondary);
-    cursor: pointer;
-    border: 0;
-    background: transparent;
-  }
-  .white-options button:hover { background: var(--bg-hover); }
-  .white-options button[aria-pressed="true"] { background: #2088ff; color: #fff; }
-  .white-options button:focus-visible { outline: 2px solid #69b4ff; }
+  #colorGlassCard [hidden] { display: none !important; }
+  #colorGlassCard .swatch-btn:focus-visible { outline: 2px solid #68b4ff; outline-offset: 5px; }
+  #colorGlassCard .palette-row { padding-inline: 4px; }
+  #mainColourName { color: var(--text-secondary); font-size: 12px; }
   #colorGlassCard .slider-block { min-width: 0; }
   #colorGlassCard .swatch-btn { width: clamp(21px, 2.1vw, 28px); height: auto; aspect-ratio: 1; }
-  #colorGlassCard .palette-row { gap: 5px; flex-wrap: wrap; }
+  #colorGlassCard .palette-row { gap: 5px; flex-wrap: nowrap; }
+  #paletteGrid .swatch-btn { max-width: calc((100% - 40px) / 9); }
   #colorGlassCard .params-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
 
   .palette-row {
@@ -2762,6 +2745,15 @@
     gap: 9px !important;
   }
 
+  .mode-grid.music-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+  .mode-grid.music-grid .mode-btn { padding: 0 2px !important; }
+  @media (max-width: 540px) {
+    .mode-grid.music-grid { grid-template-columns: repeat(3, 1fr) !important; }
+  }
+
   .mode-btn {
     height: 36px !important;
     padding: 0 6px !important;
@@ -2832,9 +2824,47 @@
       background: #161a24 !important;
     }
   }
+
+  .btn-update-subtle[data-pending] { color: #a8d4ff; border-color: #2088ff73; background: #2088ff25; }
+  #driverUpdate {
+    margin: auto; width: min(388px, 91vw); padding: 23px 24px 18px;
+    border: 1px solid var(--border-strong); border-radius: 21px;
+    color: var(--text-primary); background: linear-gradient(145deg, #191e2b, #0d1019 78%);
+    box-shadow: 0 28px 94px #000a; font: 13px/1.6 var(--font-sans);
+  }
+  #driverUpdate::backdrop { background: #02040b88; backdrop-filter: blur(6px); }
+  #driverUpdate h2 { font-size: 17px; font-weight: 600; letter-spacing: .03em; }
+  #driverUpdate small { display: block; color: var(--text-muted); margin: 4px 0 14px; font-size: 12px; }
+  #driverUpdate p { color: var(--text-secondary); margin: 0 0 17px; }
+  #driverUpdate a, #driverUpdate button { font: inherit; cursor: pointer; text-decoration: none; }
+  #driverUpdate .primary { display: block; border: 0; border-radius: 11px; text-align: center;
+    width: 100%; padding: 9px 12px; background: #146ed7; color: white; font-weight: 600; }
+  #driverUpdate .primary:hover { background: var(--accent); }
+  #driverUpdate .primary:disabled { opacity: .65; cursor: wait; }
+  #driverUpdate [hidden] { display: none !important; }
+  #driverUpdate .dismiss { position: absolute; right: 16px; top: 16px; font-size: 20px; line-height: 1;
+    border: none; border-radius: 50%; width: 30px; height: 30px; color: var(--text-secondary); background: #ffffff0c; }
+  #driverUpdate footer { display: flex; justify-content: space-between; margin-top: 17px; padding-top: 15px;
+    border-top: 1px solid var(--border-subtle); font-size: 12px; }
+  #driverUpdate footer a { color: var(--text-muted); }
+  #driverUpdate footer a:hover, #driverUpdate .dismiss:hover { color: white; }
+  #driverUpdate a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 </style>
 </head>
 <body>
+  <dialog id="driverUpdate" aria-labelledby="updTitle" aria-describedby="updDesc">
+    <button class="dismiss" type="button" aria-label="关闭更新窗口" autofocus>×</button>
+    <h2 id="updTitle">驱动更新</h2>
+    <small id="updBuild"></small>
+    <p id="updDesc" role="status"></p>
+    <button type="button" class="primary" id="updAction" hidden></button>
+    <a class="primary" id="updDownload" hidden target="_blank" rel="noopener noreferrer"></a>
+    <footer>
+      <a href="https://github.com/zengxun33/meow-q101-driver/releases/latest" target="_blank" rel="noopener noreferrer">手动下载</a>
+      <a href="https://github.com/zengxun33/meow-q101-driver/blob/main/docs/FIRMWARE.md" target="_blank" rel="noopener noreferrer">键盘固件（可选） ↗</a>
+    </footer>
+  </dialog>
+
 <!-- ================= FIRST-LAUNCH WELCOME SPLASH (SHOWN ONLY ON FIRST LAUNCH) ================= -->
 <div class="splash-overlay" id="splashOverlay" role="dialog" aria-label="Meow Studio Startbuff Keyboard Welcome">
   <div class="splash-dot-bg" aria-hidden="true"></div>
@@ -3322,30 +3352,16 @@ float orbContentCoverage(vec3 surface, float time) {
         <!-- Right: Color & Parameters (unified module card matching Lighting module) -->
         <div class="card card-balanced" id="colorGlassCard">
           <div class="card-header">
-            <div class="card-title">颜色</div>
-            <div class="white-options" role="group" aria-label="主键区白光">
-              <button type="button" data-white="warm" aria-pressed="false">暖白</button>
-              <button type="button" data-white="neutral" aria-pressed="false">中性白</button>
-              <button type="button" data-white="cool" aria-pressed="false">冷白</button>
-            </div>
-            <span class="card-sub" id="lightColorHex">#4CE6FF</span>
+            <div class="card-title" id="colourHeading">颜色</div>
+            <span id="mainColourName"></span>
           </div>
-          <div class="palette-row" id="paletteGrid" role="group" aria-label="预设背光颜色"></div>
-          <div class="params-grid">
-            <div class="slider-block">
-              <div class="slider-row">
-                <span>色相</span>
-                <span class="slider-val" id="valHue">189°</span>
-              </div>
-              <input type="range" class="hue-slider" id="rngHue" min="0" max="360" value="189" aria-label="背光色相" />
+          <div class="palette-row" id="paletteGrid" role="group" aria-label="背光颜色"></div>
+          <div class="slider-block">
+            <div class="slider-row">
+              <span>色相</span>
+              <span class="slider-val" id="valHue">189°</span>
             </div>
-            <div class="slider-block">
-              <div class="slider-row">
-                <span>饱和度</span>
-                <span class="slider-val" id="valSat">70%</span>
-              </div>
-              <input type="range" id="rngSat" min="0" max="255" step="1" value="179" aria-label="背光饱和度" />
-            </div>
+            <input type="range" class="hue-slider" id="rngHue" min="0" max="360" value="189" aria-label="背光色相" />
           </div>
 
           <div class="card-divider"></div>
@@ -4012,7 +4028,6 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
         // Dynamic runtime states
         pressed: false,
         pressAnim: 0,      // 0..1 smooth physical depression
-        hoverGlow: 0,      // 0..1 smooth hover trail
         tested: false,
         count: 0,
         binding: null      // { short, label, code, kc }
@@ -4044,12 +4059,11 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     k.normY = (k.row + 0.5) / 6.0;
     k.seed = (idx * 2654435761 % 1000) / 1000;
     k.lastPressAt = -99999;
-    k.triggerHue = 189;
   });
 
   /* =========================================================================
    * 3. ALL 19 OFFICIAL VIA Q101 LIGHTING EFFECTS (FROM USB版本JSON文件.json)
-   *    + WEB DRIVER HOVER FOLLOW + 8-COLOR PALETTE + HSV CONVERTER
+   *    + 8-COLOR PALETTE + HSV CONVERTER
    * ========================================================================= */
   const VIA_EFFECTS = [
     { id: 18, key: 'CENTER_SPREAD_MODE',  name: '中心扩散', cat: 'dynamic',  type: 'single', tag: '单色', desc: 'CENTER_SPREAD' },
@@ -4069,8 +4083,9 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     { id: 14, key: 'METEOR_MODE',         name: '流星划过', cat: 'dynamic',  type: 'rgb',    tag: 'RGB',  desc: 'METEOR_MODE' },
     { id: 15, key: 'RAIN_MODE',           name: '细雨矩阵', cat: 'dynamic',  type: 'single', tag: '单色', desc: 'RAIN_MODE' },
     { id: 16, key: 'SCAN_MODE',           name: '雷达扫描', cat: 'dynamic',  type: 'single', tag: '单色', desc: 'SCAN_MODE' },
-    { id: 17, key: 'TRIGGER_COLOUR_MODE', name: '击键变色', cat: 'reactive', type: 'rgb',    tag: '交互', desc: 'TRIGGER_COLOUR' },
-    { id: 99, key: 'HOVER_FOLLOW',        name: '悬停跟随', cat: 'reactive', type: 'single', tag: '交互', desc: 'WEB_HOVER' },
+    { id: 17, key: 'TRIGGER_COLOUR_MODE', name: '击键变色', cat: 'reactive', type: 'single', tag: '交互', desc: 'TRIGGER_COLOUR' },
+    { id: 19, key: 'MUSIC_PULSE', name: '音乐律动', cat: 'dynamic', type: 'single', audio: 1 },
+    { id: 20, key: 'MUSIC_SPECTRUM', name: '音频频谱', cat: 'dynamic', type: 'single', audio: 2 },
     { id: 0,  key: 'OFF_MODE',            name: '关闭背光', cat: 'basic',    type: 'off',    tag: 'OFF',  desc: 'OFF_MODE' }
   ];
 
@@ -4103,17 +4118,32 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     { id: 'ice',    name: '冰青原色', hex: '#4CE6FF', rgb: [76, 230, 255],  hue: 189, sat: 0.70 },
     { id: 'mint',   name: '极光青绿', hex: '#38F2A6', rgb: [56, 242, 166],  hue: 155, sat: 0.77 },
     { id: 'cobalt', name: '深海钴蓝', hex: '#4A8CFF', rgb: [74, 140, 255],  hue: 218, sat: 0.71 },
-    { id: 'violet', name: '星云幻紫', hex: '#A96BFF', rgb: [169, 107, 255], hue: 265, sat: 0.58 },
+    { id: 'violet', name: '紫色', hex: '#A96BFF', rgb: [169, 107, 255], hue: 265, sat: 0.58 },
     { id: 'sakura', name: '樱花粉红', hex: '#FF629C', rgb: [255, 98, 156],  hue: 338, sat: 0.62 },
     { id: 'lava',   name: '熔岩赤橙', hex: '#FF7830', rgb: [255, 120, 48],  hue: 21,  sat: 0.81 },
     { id: 'amber',  name: '琥珀暖金', hex: '#FFC845', rgb: [255, 200, 69],  hue: 42,  sat: 0.73 },
     { id: 'frost',  name: '霜雪冷白', hex: '#E4F4FF', rgb: [228, 244, 255], hue: 204, sat: 0.11 }
   ];
 
-  // Colour targets, not measured LED temperatures. Keep the side palette indexes stable.
-  const WHITE_TONES = {
-    warm: { h: 31, s: 74 }, neutral: { h: 0, s: 0 }, cool: { h: 204, s: 28 }
+  // The main LED mixer differs from the independent side strip. Never reorder PALETTE.
+  // All wire values are selected here. A preset occupies one slot in the interface.
+  const MAIN_TONES = [
+    {id:'ice',     name:'青色', hex:'#4CE6FF', h:189, s:179, fade:192},
+    {id:'mint',    name:'绿色', hex:'#38F2A6', h:155, s:196, fade:162},
+    {id:'cobalt',  name:'蓝色', hex:'#4A8CFF', h:218, s:181, fade:217},
+    {id:'violet',  name:'紫色', hex:'#B454FF', h:280, s:179, fade:289},
+    {id:'sakura',  name:'粉色', hex:'#FF629C', h:338, s:158, fade:333},
+    {id:'lava',    name:'橙色', hex:'#FF7830', h:21,  s:207, fade:24},
+    {id:'amber',   name:'黄色', hex:'#FFC845', h:42,  s:186, fade:41},
+    {id:'frost',   name:'纯白', hex:'#FFFFFF', h:0,   s:0,   fade:null}
+  ];
+  const RAINBOW = {
+    id:'rainbow', name:'炫彩',
+    hex:'conic-gradient(from -30deg,#ff4369,#ff9a31,#ffe84e,#44e880,#28dfed,#4478ff,#ae55ff,#ff4369)'
   };
+  const MAIN_SWATCHES = [...MAIN_TONES, RAINBOW];
+  let rainbowSelected = false;
+  const VIOLET = MAIN_TONES.find(t => t.id === 'violet');
 
   const BINDING_LIBRARY = {
     basic: [
@@ -4186,7 +4216,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
    * ========================================================================= */
   const STATE = {
     activeTab: 'lighting',
-    // Lighting (VIA Q101 Official Effects 0..18 + Hover Follow)
+    // Lighting (VIA Q101 Official Effects 0..18)
     lightMode: 'CENTER_SPREAD_MODE',
     modeFilter: 'all',
     colorIdx: 0,
@@ -4200,7 +4230,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     sideBarColorIdx: 0,      // independent color index in PALETTE
     sideBarBri: 0.90,        // 0..1 independent brightness
     lastAnyKeyPressAt: -99999,
-    triggerHueGlobal: 189,
+    stepIndex: -1,
     // View & Assembly
     viewMode: 'assembled', // 'assembled' | 'barebone' | 'wireframe' (hydrated from localStorage below)
     introActive: false,
@@ -4230,8 +4260,70 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     lasers: []
   };
 
-  function getActiveColor() {
-    return STATE.customColor || PALETTE[STATE.colorIdx];
+  // Legacy animated effects must use S=255: the stock mixer ORs 255-S
+  // into the RGB channels, even when an envelope has already reached zero.
+  // The fixed colour in each entry is held until an effect is selected again.
+  const PHASE_ONLY = new Set([4,11,12,18]);
+  let fadeColour = null;
+  let chosenHue = false;
+  let legacySaturated = false;
+  const hueByte = h => Math.round(h / 360 * 255);
+  function nativeStep() {
+    return SIDE_HW.supported && ['3.1.104','3.1.105'].includes(SIDE_HW.version);
+  }
+  function allModeColour() {
+    return nativeStep() || (SIDE_HW.supported && SIDE_HW.version === '3.1.103');
+  }
+  function legacyDynamic() {
+    const id = EFFECT_BY_KEY.get(STATE.lightMode)?.id;
+    return id > 0 && id <= 18 && id !== 6 && id !== 17 && !hasMeowRgb();
+  }
+  function automaticPalette() {
+    const eff = EFFECT_BY_KEY.get(STATE.lightMode);
+    if (!eff) return false;
+    if (rainbowSelected) return true;
+    if (chosenHue) return false;
+    if (isHardwareConnected() && legacyDynamic()) return PHASE_ONLY.has(eff.id);
+    return eff.type === 'rgb';
+  }
+  function makeColour(hue,s,slot=null) {
+    const rgb=hsvToRgb(hue,s/255,1);
+    return {id:slot?.id, name:slot?.name || '', hue, sat:s/255, rgb, hex:rgbToHex(...rgb)};
+  }
+  function presetColour(slot,fade) {
+    if (slot.id === 'frost') return makeColour(0,0,slot);
+    if (fade) return makeColour(slot.fade,255,slot);
+    return makeColour(slot.h,slot.s,slot);
+  }
+  function matchingSlot(p,fade) {
+    return MAIN_TONES.find(slot => {
+      const q=presetColour(slot,fade);
+      return q && Math.round(q.sat*255) === Math.round(p.sat*255) &&
+        (!q.sat || hueByte(p.hue) === hueByte(q.hue));
+    });
+  }
+  function regularColour() { return STATE.customColor || PALETTE[STATE.colorIdx]; }
+  function getActiveColor() { return fadeColour || regularColour(); }
+  function fadeFromRegular() {
+    const p = regularColour();
+    const slot = matchingSlot(p,false);
+    if (slot?.fade != null || (slot?.id === 'frost' && !whitePreviewOnly(EFFECT_BY_KEY.get(STATE.lightMode)?.id))) return presetColour(slot,true);
+    if (p.sat < .42 || (hueByte(p.hue) === 188 && Math.round(p.sat*255) === 148)) return presetColour(VIOLET,true);
+    return makeColour(p.hue,255);
+  }
+  function readModeColour() {
+    // Never write main LED settings during handshake.
+    rainbowSelected = false;
+    chosenHue = regularColour().sat === 0;
+    legacySaturated = false;
+    resetInteraction();
+    if (nativeStep() && STATE.lightMode === 'TRIGGER_COLOUR_MODE') stepActive = true;
+    fadeColour = null;
+    if (!legacyDynamic() || regularColour().sat !== 1) return;
+    legacySaturated = true;
+    fadeColour = regularColour();
+    const slot = matchingSlot(fadeColour,true);
+    if (slot) STATE.customColor = presetColour(slot,false);
   }
 
   /* =========================================================================
@@ -4521,24 +4613,6 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     wCtx.putImageData(wImg, 0, 0);
   }
 
-  function drawTintedNativeLayer(targetCtx, rgb, alpha) {
-    if (alpha <= 0.008 || !nativeWhiteCanvas) return;
-    litPassCtx.clearRect(0, 0, CANVAS_W, CANVAS_H);
-    litPassCtx.save();
-    litPassCtx.globalCompositeOperation = 'source-over';
-    litPassCtx.fillStyle = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
-    litPassCtx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-    litPassCtx.globalCompositeOperation = 'destination-in';
-    litPassCtx.drawImage(nativeWhiteCanvas, 0, 0);
-    litPassCtx.restore();
-
-    targetCtx.save();
-    targetCtx.globalCompositeOperation = 'screen';
-    targetCtx.globalAlpha = Math.min(1, alpha);
-    targetCtx.drawImage(litPassCanvas, 0, 0);
-    targetCtx.restore();
-  }
-
   /* =========================================================================
    * 7. INTRO ASSEMBLY ANIMATION (BAREBONE -> REAL PHOTO KEYCAPS DROP ROW BY ROW)
    * ========================================================================= */
@@ -4651,16 +4725,12 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
       return;
     }
 
-    // Update smooth per-key press depression & hover glow trails
+    // Update smooth per-key press travel.
     for (let i = 0; i < KEYS.length; i++) {
       const k = KEYS[i];
       const targetPress = k.pressed ? 1 : 0;
       k.pressAnim += (targetPress - k.pressAnim) * Math.min(1, dt * (k.pressed ? 34 : 20));
       if (k.pressAnim < 0.005) k.pressAnim = 0;
-
-      const targetHover = (k.id === STATE.hoveredKeyId) ? 1 : 0;
-      k.hoverGlow += (targetHover - k.hoverGlow) * Math.min(1, dt * (targetHover ? 24 : 5.5));
-      if (k.hoverGlow < 0.004) k.hoverGlow = 0;
     }
 
     // Prune expired ripples & lasers
@@ -4793,12 +4863,13 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
       ctx.drawImage(imgs.unlit, 0, 0, CANVAS_W, CANVAS_H);
     }
 
-    // 2. Full-Color Per-Key VIA Backlight Compositing (ALL 19 OFFICIAL VIA MODES + HOVER FOLLOW)
+    // 2. Full-Color Per-Key VIA Backlight Compositing (ALL 19 OFFICIAL VIA MODES)
     //    STRICTLY masked inside inner key recess — outer matte chassis NEVER tints, left strip rendered independently!
-    const activeCol = getActiveColor();
+    const activeCol = STATE.lightMode === 'TRIGGER_COLOUR_MODE' && STATE.stepIndex >= 0
+      ? stepWheel[STATE.stepIndex] : getActiveColor();
     const baseRgb = activeCol.rgb;
     const baseHue = activeCol.hue;
-    const baseSat = activeCol.sat;
+    const singleHue = !automaticPalette();
 
     let syncedSideIntensity = 0;
     let syncedSideRgb = baseRgb;
@@ -4813,13 +4884,26 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
       const sx = MASK_W / CANVAS_W;
       const sy = MASK_H / CANVAS_H;
 
-      let nativeWeight = 0;
-      let nativeRgb = baseRgb;
+      const currentId = EFFECT_BY_KEY.get(mode)?.id;
       let leftBarIntensity = 0;
       let leftBarRgb = baseRgb;
 
       // Helper to paint one keycap quad into the half-res per-key RGB color field
       const paintKey = (k, rgb, intensity) => {
+        if (rainbowSelected && rgb === baseRgb && !(currentId === 17 && STATE.stepIndex >= 0)) {
+          const column = Math.min(15, Math.floor(k.uCenter));
+          const staticHue = column * 16 * 360 / 255;
+          const hue = currentId === 6 || currentId === 17 || selectedAudio()
+            ? staticHue : staticHue + tSec * spd * 68 + k.row * 12;
+          rgb = hsvToRgb(cycleTimer != null ? cycleHue() * 360 / 255 : hue, 1, 1);
+        }
+        if (singleHue && rgb !== baseRgb) {
+          // Encode hue motion as amplitude only for effects animated by hue.
+          if (PHASE_ONLY.has(currentId) || (currentId >= 1 && currentId <= 3)) {
+            intensity *= (2 * rgb[0] + 510 - rgb[1] - rgb[2]) / 1020;
+          }
+          rgb = baseRgb;
+        }
         if (intensity <= 0.015) return;
         const a = Math.min(1, intensity);
         maskCtx.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a})`;
@@ -4836,28 +4920,28 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
         // VIA #18: Signature STARBUFF center-outward wave from G/H/B
         const waveCycle = (tSec * spd * 0.48) % 1.0;
         const waveR = waveCycle * 820;
-        nativeWeight = bri * (0.72 + 0.28 * Math.sin(tSec * spd * 1.4));
         leftBarIntensity = bri * (0.55 + 0.45 * Math.sin(tSec * spd * 1.8));
         for (let i = 0; i < KEYS.length; i++) {
           const k = KEYS[i];
-          const centerFall = Math.exp(-Math.pow(k.distFromCenter / 460, 1.9)) * 0.55;
+          const centerFall = Math.exp(-Math.pow(k.distFromCenter / 440, 1.9)) * Math.max(0,1-waveCycle*5) * 0.55;
           const ringPulse = Math.exp(-Math.pow(Math.abs(k.distFromCenter - waveR) / 175, 2)) * 0.88;
-          paintKey(k, baseRgb, (centerFall + ringPulse + k.pressAnim * 0.85) * bri);
+          const rgb = singleHue ? baseRgb : hsvToRgb(360 * waveCycle - k.distFromCenter * .45,1,1);
+          paintKey(k, rgb, (centerFall + ringPulse + k.pressAnim * 0.85) * bri);
         }
       } else if (mode === 'WAVE_MODE') {
         // VIA #1: Smooth horizontal rainbow wave gliding across 16U
         const shift = tSec * spd * 115 + baseHue;
-        leftBarRgb = hsvToRgb(shift, 0.85, 1);
+        leftBarRgb = hsvToRgb(shift, 1, 1);
         leftBarIntensity = bri * 0.92;
         for (let i = 0; i < KEYS.length; i++) {
           const k = KEYS[i];
           const hue = (k.normX * 290 - shift) % 360;
-          const rgb = hsvToRgb(hue, 0.82, 1);
+          const rgb = hsvToRgb(hue, 1, 1);
           paintKey(k, rgb, (0.9 + k.pressAnim * 0.25) * bri);
         }
       } else if (mode === 'COLOUR_CLOUD_MODE') {
         // VIA #2: Dreamy multi-color clouds drifting organically across the key matrix
-        leftBarRgb = hsvToRgb(baseHue + tSec * spd * 35, 0.72, 1);
+        leftBarRgb = hsvToRgb(baseHue + tSec * spd * 35, 1, 1);
         leftBarIntensity = bri * 0.82;
         for (let i = 0; i < KEYS.length; i++) {
           const k = KEYS[i];
@@ -4865,26 +4949,24 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
           const wave2 = Math.sin((k.normX + k.normY) * 3.5 + tSec * spd * 0.85);
           const hue = (baseHue + wave1 * 95 + wave2 * 65 + tSec * spd * 28) % 360;
           const intensity = (0.68 + 0.34 * (0.5 + 0.5 * wave1) + k.pressAnim * 0.35) * bri;
-          paintKey(k, hsvToRgb(hue, 0.74, 1), intensity);
+          paintKey(k, hsvToRgb(hue, 1, 1), intensity);
         }
       } else if (mode === 'VORTEX_MODE') {
         // VIA #3: Rotating chromatic spiral vortex around G/H center
         const spin = tSec * spd * 145 + baseHue;
-        leftBarRgb = hsvToRgb(spin + 180, 0.85, 1);
+        leftBarRgb = hsvToRgb(spin + 180, 1, 1);
         leftBarIntensity = bri * 0.88;
         for (let i = 0; i < KEYS.length; i++) {
           const k = KEYS[i];
           const deg = (k.angleFromCenter * 180 / Math.PI) + k.distFromCenter * 0.32 - spin;
-          const rgb = hsvToRgb(deg, 0.84, 1);
+          const rgb = hsvToRgb(deg, 1, 1);
           const core = 0.78 + 0.24 * Math.sin(k.distFromCenter * 0.015 - tSec * spd * 3.2);
           paintKey(k, rgb, (core + k.pressAnim * 0.3) * bri);
         }
       } else if (mode === 'MIX_COLOUR_MODE') {
         // VIA #4: Full-board smooth rainbow spectrum cycle
         const hue = (baseHue + tSec * spd * 58) % 360;
-        const rgb = hsvToRgb(hue, 0.82, 1);
-        nativeRgb = rgb;
-        nativeWeight = bri * 0.55;
+        const rgb = hsvToRgb(hue, 1, 1);
         leftBarRgb = rgb;
         leftBarIntensity = bri * 0.94;
         for (let i = 0; i < KEYS.length; i++) {
@@ -4892,39 +4974,35 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
         }
       } else if (mode === 'BREATHE_MODE') {
         // VIA #5: Smooth organic breathing glow
-        const breath = 0.10 + 0.90 * (0.5 - 0.5 * Math.cos(tSec * spd * 1.25));
-        nativeWeight = bri * breath * 1.05;
+        const breath = 0.5 - 0.5 * Math.cos(tSec * spd * 1.25);
         leftBarIntensity = bri * breath;
         for (let i = 0; i < KEYS.length; i++) {
           const k = KEYS[i];
           const centerFall = Math.exp(-Math.pow(k.distFromCenter / 560, 1.8));
-          paintKey(k, baseRgb, (centerFall * breath * 0.62 + k.pressAnim * 0.8) * bri);
+          paintKey(k, baseRgb, (centerFall * breath) * bri);
         }
       } else if (mode === 'LIGHT_MODE') {
         // VIA #6: Full-key uniform constant backlight
-        nativeWeight = bri * 0.48;
         leftBarIntensity = bri * 0.92;
         for (let i = 0; i < KEYS.length; i++) {
-          paintKey(KEYS[i], baseRgb, (0.90 + KEYS[i].pressAnim * 0.3) * bri);
+          paintKey(KEYS[i], baseRgb, (1.0) * bri);
         }
       } else if (mode === 'SLOWLY_OFF_MODE') {
         // VIA #7: Reactive per-key glow that slowly decays after keypress
-        nativeWeight = bri * 0.06;
-        leftBarIntensity = bri * 0.22;
-        const decayMs = 1750 / (0.65 + STATE.viaSpeed * 0.25);
+        // No whole-board layer. Approximate the five measured virtual fades.
+        const decayMs = [5520,4480,3360,2240,1120][STATE.viaSpeed] || 3360;
         for (let i = 0; i < KEYS.length; i++) {
           const k = KEYS[i];
           const age = now - k.lastPressAt;
-          let glow = k.pressAnim * 1.15;
+          let glow = 0;
           if (age >= 0 && age < decayMs) {
-            glow = Math.max(glow, Math.pow(1 - age / decayMs, 1.55) * 1.15);
+            glow = Math.pow(1 - age / decayMs, 1.6);
             leftBarIntensity = Math.max(leftBarIntensity, glow * 0.8 * bri);
           }
           paintKey(k, baseRgb, glow * bri);
         }
       } else if (mode === 'STONE_MODE') {
         // VIA #8: Reactive single-key water ripple expanding from clicked/pressed key
-        nativeWeight = bri * 0.12;
         leftBarIntensity = bri * 0.32;
         for (let i = 0; i < KEYS.length; i++) {
           const k = KEYS[i];
@@ -4942,7 +5020,6 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
         }
       } else if (mode === 'LASER_MODE') {
         // VIA #9: Reactive horizontal row & vertical column laser cross beams!
-        nativeWeight = bri * 0.07;
         leftBarIntensity = bri * 0.25;
         const beamSpeed = 880 + STATE.viaSpeed * 240;
         for (let i = 0; i < KEYS.length; i++) {
@@ -4975,12 +5052,12 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
           const k = KEYS[i];
           const phase = tSec * spd * (1.4 + k.seed * 1.9) + k.seed * 42;
           const twinkle = Math.pow(Math.max(0, Math.sin(phase)), 5.0);
-          const rgb = hsvToRgb(baseHue + k.seed * 130 - 40, 0.72, 1);
-          paintKey(k, rgb, (0.08 + twinkle * 1.08 + k.pressAnim * 0.9) * bri);
+          const rgb = hsvToRgb(baseHue + k.seed * 130 - 40, 1, 1);
+          paintKey(k, rgb, (twinkle * 1.08 + k.pressAnim * 0.9) * bri);
         }
       } else if (mode === 'FLOWERS_OPEN_MODE') {
         // VIA #11: Concentric multi-petal organic floral bloom waves
-        leftBarRgb = hsvToRgb(baseHue + tSec * spd * 50, 0.82, 1);
+        leftBarRgb = hsvToRgb(baseHue + tSec * spd * 50, 1, 1);
         leftBarIntensity = bri * 0.86;
         for (let i = 0; i < KEYS.length; i++) {
           const k = KEYS[i];
@@ -4988,13 +5065,13 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
           const radial = (k.distFromCenter + petal) * 0.42 - tSec * spd * 130;
           const hue = (baseHue + radial) % 360;
           const bloom = 0.62 + 0.42 * (0.5 + 0.5 * Math.sin(radial * 0.045));
-          paintKey(k, hsvToRgb(hue, 0.82, 1), (bloom + k.pressAnim * 0.3) * bri);
+          paintKey(k, hsvToRgb(hue, 1, 1), (bloom + k.pressAnim * 0.3) * bri);
         }
       } else if (mode === 'TRAVERSE_MODE') {
         // VIA #12: Serpentine glowing comet racing row-by-row across all 84 keys
         const head = (tSec * spd * 22) % 84;
         const cometHue = (baseHue + tSec * spd * 45) % 360;
-        leftBarRgb = hsvToRgb(cometHue, 0.82, 1);
+        leftBarRgb = hsvToRgb(cometHue, 1, 1);
         leftBarIntensity = bri * 0.75;
         for (let i = 0; i < KEYS.length; i++) {
           const k = KEYS[i];
@@ -5002,27 +5079,27 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
           if (diff < 0) diff += 84;
           let tail = 0;
           if (diff < 16) tail = Math.pow(1 - diff / 16, 1.8) * 1.15;
-          const rgb = hsvToRgb(cometHue - diff * 7, 0.82, 1);
-          paintKey(k, rgb, (0.07 + tail + k.pressAnim * 0.9) * bri);
+          const rgb = hsvToRgb(cometHue - diff * 7, 1, 1);
+          paintKey(k, rgb, (tail + k.pressAnim * 0.9) * bri);
         }
       } else if (mode === 'WAVE_BAR_MODE') {
         // VIA #13: Audio-visualizer sinusoidal vertical wave bars across 16 columns
-        leftBarRgb = hsvToRgb(baseHue + 30, 0.8, 1);
+        leftBarRgb = hsvToRgb(baseHue + 30, 1, 1);
         leftBarIntensity = bri * 0.8;
         for (let i = 0; i < KEYS.length; i++) {
           const k = KEYS[i];
           const barH = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(k.normX * 9.0 - tSec * spd * 3.2) * Math.cos(k.normX * 3.5 + tSec * spd * 1.4));
           const rowFromBot = 1 - k.normY; // 0 at bottom, 1 at top
           const active = rowFromBot <= barH ? 1.0 : Math.max(0, 1 - (rowFromBot - barH) * 5.0);
-          const rgb = hsvToRgb(baseHue + k.normX * 140 - rowFromBot * 55, 0.80, 1);
-          paintKey(k, rgb, (0.06 + active * 0.96 + k.pressAnim * 0.7) * bri);
+          const rgb = hsvToRgb(baseHue + k.normX * 140 - rowFromBot * 55, 1, 1);
+          paintKey(k, rgb, (active * 0.96 + k.pressAnim * 0.7) * bri);
         }
       } else if (mode === 'METEOR_MODE') {
         // VIA #14: Diagonal glowing meteors streaking with fading tails across the keyboard
         leftBarIntensity = bri * 0.62;
         for (let i = 0; i < KEYS.length; i++) {
           const k = KEYS[i];
-          let val = 0.06 + k.pressAnim * 0.9;
+          let val = k.pressAnim * 0.9;
           let mHue = baseHue;
           for (let m = 0; m < 4; m++) {
             const prog = ((tSec * spd * (0.58 + m * 0.11) + m * 0.27) % 1.4) - 0.2;
@@ -5036,7 +5113,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
               }
             }
           }
-          paintKey(k, hsvToRgb(mHue, 0.78, 1), val * bri);
+          paintKey(k, hsvToRgb(mHue, 1, 1), val * bri);
         }
       } else if (mode === 'RAIN_MODE') {
         // VIA #15: Matrix-style vertical raindrops dripping down columns
@@ -5049,7 +5126,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
           const d = dropY - k.normY;
           let drop = 0;
           if (d >= 0 && d < 0.55) drop = Math.pow(1 - d / 0.55, 2.0) * 1.15;
-          paintKey(k, baseRgb, (0.06 + drop + k.pressAnim * 0.9) * bri);
+          paintKey(k, baseRgb, (drop + k.pressAnim * 0.9) * bri);
         }
       } else if (mode === 'SCAN_MODE') {
         // VIA #16: Smooth scanner beam sweeping left <-> right
@@ -5059,55 +5136,16 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
           const k = KEYS[i];
           const dist = Math.abs(k.normX - scanX);
           const beam = Math.exp(-Math.pow(dist / 0.11, 2)) * 1.12;
-          paintKey(k, baseRgb, (0.08 + beam + k.pressAnim * 0.85) * bri);
+          paintKey(k, baseRgb, (beam + k.pressAnim * 0.85) * bri);
         }
+      } else if (mode === 'MUSIC_PULSE' || mode === 'MUSIC_SPECTRUM') {
+        for (const key of KEYS) paintKey(key, baseRgb, bri * audioPixel(mode, key));
       } else if (mode === 'TRIGGER_COLOUR_MODE') {
-        // VIA #17: Press/click any key to cycle hue across spectrum
-        const gRgb = hsvToRgb(STATE.triggerHueGlobal, 0.80, 1);
-        nativeRgb = gRgb;
-        nativeWeight = bri * 0.32;
-        leftBarRgb = gRgb;
         leftBarIntensity = bri * 0.85;
-        for (let i = 0; i < KEYS.length; i++) {
-          const k = KEYS[i];
-          const age = now - k.lastPressAt;
-          const hasRecent = age >= 0 && age < 8000;
-          const rgb = hasRecent ? hsvToRgb(k.triggerHue, 0.82, 1) : gRgb;
-          const boost = (age >= 0 && age < 1200) ? (1 - age / 1200) * 0.55 : 0;
-          paintKey(k, rgb, (0.58 + boost + k.pressAnim * 0.6) * bri);
-        }
-      } else if (mode === 'HOVER_FOLLOW') {
-        // Web Driver Bonus: Smooth cursor hover follow + neighbor bleed
-        const hovKey = STATE.hoveredKeyId >= 0 ? KEYS[STATE.hoveredKeyId] : null;
-        leftBarIntensity = hovKey ? bri * 0.65 : bri * 0.15;
-        for (let i = 0; i < KEYS.length; i++) {
-          const k = KEYS[i];
-          let val = k.hoverGlow * 1.08 + k.pressAnim * 1.15;
-          if (hovKey) {
-            const d = Math.hypot(k.cx - hovKey.cx, k.cy - hovKey.cy);
-            if (d < 175) val = Math.max(val, Math.exp(-Math.pow(d / 92, 2)) * 0.82);
-          }
-          paintKey(k, baseRgb, val * bri);
-        }
+        for (const k of KEYS) paintKey(k, baseRgb, bri);
       }
 
-      // Add subtle tactile press ripples in non-reactive modes too
-      if (!['STONE_MODE', 'LASER_MODE', 'SLOWLY_OFF_MODE', 'OFF_MODE'].includes(mode) && STATE.ripples.length > 0) {
-        for (let i = 0; i < KEYS.length; i++) {
-          const k = KEYS[i];
-          let extra = 0;
-          for (let r = 0; r < STATE.ripples.length; r++) {
-            const rp = STATE.ripples[r];
-            const curR = ((now - rp.startTime) / 1000) * rippleSpeed;
-            const d = Math.hypot(k.cx - rp.x, k.cy - rp.y);
-            const ring = Math.exp(-Math.pow((d - curR) / 76, 2));
-            const fade = Math.max(0, 1 - curR / (rp.maxR + 80));
-            extra += ring * fade * rp.strength * 0.55;
-          }
-          if (extra > 0.03) paintKey(k, baseRgb, extra * Math.max(0.45, bri));
-        }
-      }
-
+      if (singleHue) leftBarRgb = baseRgb;
       // Pass synced values to the independent left side LED strip renderer
       syncedSideIntensity = leftBarIntensity;
       syncedSideRgb = leftBarRgb;
@@ -5134,11 +5172,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
           ctx.restore();
         }
       } else {
-        // Pass 2A: Native photographed studio glow (KEY RECESS ONLY — zero left strip bleed!)
-        if (nativeWeight > 0.01) {
-          drawTintedNativeLayer(ctx, nativeRgb, nativeWeight);
-        }
-
+        // Render only the per-key alpha mask.
         // Pass 2B: Full-color per-key polycarbonate optical refraction layer (KEY RECESS ONLY!)
         if (polyWhiteCanvas) {
           litPassCtx.clearRect(0, 0, CANVAS_W, CANVAS_H);
@@ -5533,8 +5567,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
       k.tested = true;
       k.lastPressAt = now;
       STATE.lastAnyKeyPressAt = now;
-      STATE.triggerHueGlobal = (STATE.triggerHueGlobal + 43) % 360;
-      k.triggerHue = STATE.triggerHueGlobal;
+      if (STATE.lightMode === 'TRIGGER_COLOUR_MODE') nextBoardColour(source);
       STATE.totalPresses++;
 
       // Spawn optical ripple & laser cross from pressed key!
@@ -5589,14 +5622,16 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     else hideHoverHUD();
   });
 
-  canvas.addEventListener('pointerleave', () => {
+  function clearKeyHover() {
     STATE.hoveredKeyId = -1;
     hideHoverHUD();
     if (mousePressedKey) {
       triggerKeyRelease(mousePressedKey);
       mousePressedKey = null;
     }
-  });
+  }
+  canvas.addEventListener('pointerleave', clearKeyHover);
+  canvas.addEventListener('pointercancel', clearKeyHover);
 
   canvas.addEventListener('pointerdown', (e) => {
     const pt = getCanvasCoords(e);
@@ -5748,10 +5783,42 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     }, 45);
   }
 
+  // The desktop daemon owns the global shortcut. WebHID needs its own focused
+  // shortcut, reusing the same battery frame and restoring the selected effect.
+  let rightCtrl = false, rightAlt = false, peekGeneration = 0;
+  async function peekWebBattery() {
+    const device = viaHidDevice;
+    if (nativeDaemonMode || !device?.opened || !SIDE_HW.supported) return;
+    const token = ++peekGeneration;
+    const current = () => token === peekGeneration && !nativeDaemonMode &&
+      viaHidDevice === device && device.opened && SIDE_HW.supported;
+    const req = buildSidePacket(SIDE_CMD.INFO);
+    const info = decodeSideReply(req, await sendViaPacket(req));
+    if (!current()) return;
+    const percent = info?.batteryPercent ?? SIDE_HW.batteryPercent;
+    if (percent == null || percent < 0 || percent > 100) return;
+    stopSideKeepalive();
+    await sendSideBatteryFrame(percent, STATE.sideBarBri || .50);
+    if (current()) setTimeout(() => { if (current()) syncSideBarToHardware(); }, 3000);
+  }
+  window.addEventListener('keydown', e => {
+    if (e.code === 'ControlRight') rightCtrl = true;
+    if (e.code === 'AltRight') rightAlt = true;
+    if (e.code !== 'KeyB' || !rightCtrl || !rightAlt || nativeDaemonMode) return;
+    if (!viaHidDevice?.opened || !SIDE_HW.supported) return;
+    e.preventDefault();
+    if (!e.repeat) peekWebBattery();
+  }, true);
+  window.addEventListener('keyup', e => {
+    if (e.code === 'ControlRight') rightCtrl = false;
+    if (e.code === 'AltRight') rightAlt = false;
+  }, true);
+  window.addEventListener('blur', () => { rightCtrl = rightAlt = false; });
+
   // Physical computer keyboard linkage with CAPTURE-PHASE shortcut shield in Key Tester!
   window.addEventListener('keydown', (e) => {
     // Allow typing inside macro input boxes without hijacking
-    if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) {
+    if (document.activeElement?.matches('input:not([type=range]),textarea,[contenteditable=true]')) {
       return;
     }
     const inTester = isTesterShieldActive();
@@ -5765,7 +5832,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
       if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
         document.activeElement.blur();
       }
-    } else if (k && ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) {
+    } else if (k && !document.activeElement?.matches('input[type=range]') && ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) {
       e.preventDefault();
     }
 
@@ -5775,7 +5842,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
   }, { capture: true });
 
   window.addEventListener('keyup', (e) => {
-    if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) {
+    if (document.activeElement?.matches('input:not([type=range]),textarea,[contenteditable=true]')) {
       return;
     }
     const inTester = isTesterShieldActive();
@@ -5803,6 +5870,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
   }, { capture: true });
 
   window.addEventListener('blur', () => {
+    clearKeyHover();
     KEYS.forEach(k => { k.pressed = false; });
     updateTesterStats();
   });
@@ -5824,6 +5892,76 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
   let nativeConnected = false;
   let nativeLinkAwake = true;
   let nativePollTimer = null;
+
+  // Receive column heights and optional peak rows, never audio samples.
+  let audioAvailable = false;
+  const audioValues = new Uint8Array(17), audioPeaks = new Uint8Array(16);
+  let audioGeneration = 0;
+  let audioPoll = null, audioDelay = null, audioReading = false;
+  function selectedAudio() { return EFFECT_BY_KEY.get(STATE.lightMode)?.audio || 0; }
+  function audioPixel(mode, key) {
+    const col = Math.min(15, Math.floor(key.uCenter));
+    const row = 5 - key.row;
+    if (mode === 'MUSIC_SPECTRUM' && audioPeaks[col] === row + 1) return 1;
+    return Math.min(1, Math.max(0, audioValues[1+col] / 16 - row));
+  }
+  function audioPreview(enabled) {
+    const generation = ++audioGeneration;
+    audioPeaks.fill(0);
+    clearInterval(audioPoll);
+    audioPoll = null;
+    audioValues.fill(0);
+    if (!enabled) return;
+    const read = async () => {
+      if (document.hidden || audioReading || !selectedAudio()) return;
+      audioReading = true;
+      try {
+        const response = await fetch('/api/main-audio', {
+          cache:'no-store', headers:{'X-Meow-Main':'1'}
+        });
+        if (!response.ok) throw new Error('audio');
+        const data = await response.json();
+        if (generation !== audioGeneration || !selectedAudio()) return;
+        audioValues.fill(0);
+        audioPeaks.fill(0);
+        if (data.ready === false || data.levels?.length !== 17) return;
+        if (data.mode != null && data.mode !== selectedAudio()) return;
+        audioValues.set(data.levels);
+        if (data.peaks?.length === 16) audioPeaks.set(data.peaks);
+        if (data.mode == null && selectedAudio() === 1) {
+          // Older desktops return raw FFT values in ascending frequency order.
+          for (let i=0; i<8; i++) {
+            const band = Math.max(data.levels[2*i+1], data.levels[2*i+2], i===0 ? data.levels[3] : 0);
+            audioValues[8-i] = audioValues[9+i] = band;
+          }
+        }
+      } catch (_) {
+        if (generation === audioGeneration) { audioValues.fill(0); audioPeaks.fill(0); }
+      }
+      finally { audioReading = false; }
+    };
+    audioPoll = setInterval(read, 50);
+    read();
+  }
+  function queueAudio(mode) {
+    const p = getActiveColor();
+    const values = [mode, hueByte(p.hue), Math.round(p.sat * 255), STATE.viaBrightness, STATE.viaSpeed];
+    if (mode && rainbowSelected) {
+      values[1] = 0;
+      values[2] = 255;
+      values.push(1);
+    }
+    // Serialize mode changes with VIA so no late start can replace the next effect.
+    viaQueue = viaQueue.then(async () => {
+      const r = await fetch('/api/main-audio', {
+        method:'POST', headers:{'Content-Type':'application/json','X-Meow-Main':'1'},
+        body: JSON.stringify(values)
+      });
+      if (!r.ok) throw new Error('Audio bridge');
+    }).catch(() => {
+      if (mode && selectedAudio() === mode) showGlassToast({title:'无法连接桌面音频服务',badge:'!',badgeColor:'#c76a20'});
+    });
+  }
 
   function isHardwareConnected() {
     return (nativeDaemonMode && nativeConnected) || Boolean(viaHidDevice && viaHidDevice.opened);
@@ -5898,8 +6036,9 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     return out;
   }
 
-  function sendViaPacket(payloadBytes) {
+  function sendViaPacket(payloadBytes, stillCurrent = null) {
     viaQueue = viaQueue.then(async () => {
+      if (stillCurrent && !stillCurrent()) return null;
       if (nativeDaemonMode) {
         if (!nativeConnected) return null;
         const resp = await fetch('/api/hid/packet', {
@@ -5937,7 +6076,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
   // VIA still uses ten levels. Only the new image uses the calibrated transfer table.
   const MEOW_LEVELS = [0, 3, 8, 16, 29, 48, 75, 113, 165, 234];
   function hasMeowRgb() {
-    return SIDE_HW.supported && SIDE_HW.version === '3.1.101';
+    return allModeColour() || (SIDE_HW.supported && ['3.1.101','3.1.102'].includes(SIDE_HW.version));
   }
 
   function refreshMainBrightness() {
@@ -5951,7 +6090,112 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     label.title = meow ? 'Meow RGB · 相对最高档的输出比例，非实测照度' : 'VIA 亮度档位比例';
   }
 
+  const stepWheel = Array.from({length: 8}, (_, i) => makeColour(i * 32 * 360 / 255, 255));
+  let interactionEpoch = 0;
+  let stepActive = false;
+  let livePending = null;
+  let sendingLive = false;
+
+  // Live data is volatile. Never save each key press to EEPROM.
+  function resetInteraction() {
+    stopColourCycle();
+    interactionEpoch++;
+    stepActive = false;
+    livePending = null;
+    STATE.stepIndex = -1;
+    clearTimeout(viaSaveTimer);
+    clearTimeout(viaColorThrottleTimer);
+    viaSaveTimer = viaColorThrottleTimer = null;
+  }
+
+  // Keep at most one in-flight and one latest frame, including on a slow RF link.
+  async function sendLive(bytes) {
+    if (!stepActive || !isHardwareConnected()) return;
+    const epoch = interactionEpoch;
+    const native = nativeStep();
+    const current = () => epoch === interactionEpoch && isHardwareConnected() &&
+      native === nativeStep() && (!nativeDaemonMode || nativeLinkAwake);
+    livePending = {bytes, current};
+    if (sendingLive) return;
+    sendingLive = true;
+    try {
+      while (livePending) {
+        const packet = livePending;
+        livePending = null;
+        await sendViaPacket(packet.bytes, packet.current);
+      }
+    } finally { sendingLive = false; }
+  }
+
+  function nextBoardColour(source) {
+    const index = STATE.stepIndex < 0
+      ? (rainbowSelected ? 0 : (hueByte(getActiveColor().hue) + 16) >> 5) : STATE.stepIndex;
+    STATE.stepIndex = (index + 1) & 7;
+    // Native key edges already changed the board. A second VIA write would
+    // reset its wheel and double-count on host auto-repeat.
+    if (!stepActive) return;
+    clearTimeout(viaColorThrottleTimer);
+    if (nativeStep() && source !== 'mouse') return;
+    sendLive([7, 3, 4, STATE.stepIndex * 32, 255]);
+  }
+
+  // A normal colour write disables the native multi-colour flag again.
+  // Older images without that flag fall back to volatile hue updates.
+  let paletteEpoch = 0;
+  let cycleTimer = null;
+  function stopColourCycle() {
+    paletteEpoch++;
+    clearTimeout(cycleTimer);
+    cycleTimer = null;
+  }
+  function whitePreviewOnly(id) {
+    // Stock ORs 255-S into black pixels. Never turn a reactive effect into solid white.
+    return isHardwareConnected() && legacyDynamic() && ![1,2,3].includes(id);
+  }
+  async function startRainbow(eff) {
+    if (!eff?.id || !isHardwareConnected()) return;
+    const epoch = paletteEpoch;
+    const current = () => epoch === paletteEpoch && rainbowSelected &&
+      STATE.lightMode === eff.key && isHardwareConnected();
+    if (eff.type === 'rgb' && allModeColour()) {
+      // Re-select the built-in multi-colour animation without changing mode.
+      await sendViaPacket([7,3,2,eff.id], current);
+      if (current()) scheduleViaSave(3);
+      return;
+    }
+    if (SIDE_HW.supported && SIDE_HW.version === '3.1.105') {
+      const ack = await sendViaPacket([7,3,4,0,255,77,82], current);
+      if (!current()) return;
+      if (ack?.[0] === 7 && ack[5] === 77 && ack[6] === 82 && ack[31] === 167) {
+        scheduleViaSave(3);
+        return;
+      }
+    }
+    if (eff.id === 17) {
+      // The next physical press drives the wheel, not a background timer.
+      await sendViaPacket([7,3,4,0,255], current);
+      return;
+    }
+    if (!allModeColour() && PHASE_ONLY.has(eff.id)) {
+      await sendViaPacket([7,3,4,0,255], current);
+      return;
+    }
+    const tick = async () => {
+      if (!current()) return;
+      if (!nativeDaemonMode || nativeLinkAwake) {
+        await sendViaPacket([7,3,4,cycleHue(),255], current);
+      }
+      if (current()) cycleTimer = setTimeout(tick, SIDE_HW.connection === 'rf' ? 160 : 110);
+    };
+    await tick();
+  }
+  function cycleHue() {
+    return Math.floor(performance.now() * (0.016 + STATE.viaSpeed * 0.009)) % 255;
+  }
+
   function scheduleViaSave(channel = 3) {
+    if (cycleTimer != null) return;
+    if (stepActive && !nativeStep()) return;
     if (viaSaveTimer) clearTimeout(viaSaveTimer);
     viaSaveTimer = setTimeout(() => {
       if (isHardwareConnected()) {
@@ -5960,17 +6204,48 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     }, 450);
   }
 
-  function syncLightingToHardware(changed) {
+  function syncLightingToHardware(changed, refreshColour = false) {
+    const audio = selectedAudio();
+    if (audio && audioAvailable) {
+      clearTimeout(audioDelay);
+      if (changed === 'effect') {
+        queueAudio(audio);
+        audioPreview(true);
+      } else audioDelay = setTimeout(() => queueAudio(audio), 45);
+      return;
+    }
     if (!isHardwareConnected()) return;
     const eff = EFFECT_BY_KEY.get(STATE.lightMode);
+    if (changed === 'color' && rainbowSelected) {
+      startRainbow(eff);
+      return;
+    }
+    if (changed === 'color' && !getActiveColor().sat && whitePreviewOnly(eff?.id)) return;
+    // Older keyboards use solid mode and receive colour changes from the page.
+    if (eff?.id === 17) {
+      if (changed === 'effect') {
+        stepActive = true;
+        const mode = nativeStep() ? 17 : 6;
+        sendViaPacket([7, 3, 2, mode]);
+        const col = getActiveColor();
+        sendViaPacket([7, 3, 4, hueByte(col.hue), Math.round(col.sat * 255)]);
+        if (nativeStep()) scheduleViaSave(3);
+        return;
+      }
+      if (!stepActive && !nativeStep()) return;
+    }
     if (changed === 'effect' && eff && eff.id <= 18) {
+      clearTimeout(viaColorThrottleTimer);
+      viaColorThrottleTimer = null;
       sendViaPacket([0x07, 3, 2, eff.id]).then((resp) => {
         setHidHint(resp
           ? `已同步灯效 #${String(eff.id).padStart(2, '0')} ${eff.name} · 键盘已响应 ✓`
           : `已发送 #${String(eff.id).padStart(2, '0')} ${eff.name}（等待键盘响应）`);
       });
-      // Re-send the selected colour on entry to solid mode. Legacy images keep their original behaviour.
-      if (eff.id === 6 && hasMeowRgb()) syncLightingToHardware('color');
+      // The mode packet alone restores the native palette on 0.2.0.
+      // Never allow a queued slider event to override that mode change.
+      if (refreshColour || (allModeColour() && eff.type === 'single') || (eff.id === 6 && hasMeowRgb()) ||
+          (eff.id === 7 && SIDE_HW.version === '3.1.102')) syncLightingToHardware('color');
       scheduleViaSave(3);
     } else if (changed === 'brightness') {
       sendViaPacket([0x07, 3, 1, STATE.viaBrightness]).then((resp) => {
@@ -5984,15 +6259,19 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
       scheduleViaSave(3);
     } else if (changed === 'color') {
       if (viaColorThrottleTimer) clearTimeout(viaColorThrottleTimer);
-      viaColorThrottleTimer = setTimeout(() => {
-        const col = getActiveColor();
+      const col = getActiveColor();
+      const sendColour = () => {
+        viaColorThrottleTimer = null;
         const qmkHue = Math.round((col.hue / 360) * 255);
         const qmkSat = Math.round((col.sat ?? 0.8) * 255);
         sendViaPacket([0x07, 3, 4, qmkHue, qmkSat]).then((resp) => {
           if (resp) setHidHint(`已同步颜色 ${col.hex} (H:${qmkHue} S:${qmkSat}) · 键盘已响应 ✓`);
         });
         scheduleViaSave(3);
-      }, 45);
+      };
+      // A key pressed straight after a preset must start at that preset.
+      if (stepActive && col.id) sendColour();
+      else viaColorThrottleTimer = setTimeout(sendColour, 45);
     }
   }
 
@@ -6058,9 +6337,10 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
       document.querySelectorAll('#paletteGrid .swatch-btn').forEach(b => b.classList.remove('active'));
     }
 
+    await probeSideLedExtension();
+    readModeColour();
     renderLightModeGrid();
     applyThemeAccent();
-    await probeSideLedExtension();
     refreshMainBrightness();
     updateConnectionUI(true);
     setHidHint(viaProtocolVer
@@ -6534,18 +6814,26 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
   function applyNativeDaemonState(st, hydrateAll = true) {
     if (!st || !st.nativeDaemon) return;
     nativeDaemonMode = true;
+    const wasConnected = nativeConnected;
     nativeConnected = Boolean(st.connected);
     nativeLinkAwake = (typeof st.linkAwake === 'boolean') ? st.linkAwake : nativeConnected;
     viaProtocolVer = st.viaVersion || 0;
     SIDE_HW.supported = Boolean(st.sideSupported);
     const previousVersion = SIDE_HW.version;
     SIDE_HW.version = st.sideVersion || null;
+    if ((wasConnected && !nativeConnected) || previousVersion !== SIDE_HW.version) resetInteraction();
     if (previousVersion !== SIDE_HW.version) refreshMainBrightness();
     SIDE_HW.nativeEffects = Boolean(st.sideNativeEffects);
     SIDE_HW.batteryPercent = (typeof st.batteryPercent === 'number' && st.batteryPercent >= 0) ? st.batteryPercent : null;
     SIDE_HW.connection = st.connection || 'usb';
 
+    audioAvailable = st.mainAudio === true;
     if (hydrateAll) {
+      const info = st.audioSettings;
+      if (audioAvailable && Array.isArray(info) && [5,6].includes(info.length) && [1,2].includes(info[0])) {
+        st = {...st, viaEffect:18+info[0], viaHue:info[1], viaSat:info[2], viaBrightness:info[3], viaSpeed:info[4]};
+      }
+      audioPreview(audioAvailable && [19,20].includes(st.viaEffect));
       if (typeof st.viaEffect === 'number' && st.viaEffect >= 0) {
         const hwEff = VIA_EFFECTS.find(e => e.id === st.viaEffect);
         if (hwEff) STATE.lightMode = hwEff.key;
@@ -6588,6 +6876,8 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
         document.querySelectorAll('#sbColorDots .sb-color-dot').forEach((d, idx) => d.classList.toggle('active', idx === STATE.sideBarColorIdx));
         updateSideBarUI();
       }
+      readModeColour();
+      if (selectedAudio() && info?.[5] === 1) rainbowSelected = true;
       renderLightModeGrid();
       applyThemeAccent();
     }
@@ -6641,6 +6931,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
   let wasHiddenForRestore = (document.visibilityState === 'hidden');
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
+      clearKeyHover();
       wasHiddenForRestore = true;
       return;
     }
@@ -6709,6 +7000,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
         }
         viaHidDevice.removeEventListener('inputreport', onViaInputReport);
         await viaHidDevice.close();
+        resetInteraction();
         viaHidDevice = null;
         viaProtocolVer = 0;
         updateConnectionUI(false);
@@ -6775,25 +7067,21 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
   function applyThemeAccent() {
     // UI colors stay fixed (Apple System Blue #2088ff) and NEVER shift when changing keyboard backlight color.
     const p = getActiveColor();
-    const hexEl = document.getElementById('lightColorHex');
-    if (hexEl) hexEl.textContent = p.hex;
+    const fade = legacyDynamic();
+    const eff = EFFECT_BY_KEY.get(STATE.lightMode);
+    const selected = automaticPalette() ? RAINBOW : matchingSlot(p,fade);
+    const caption = document.getElementById('mainColourName');
+    caption.textContent = selected?.name || '';
     const hueEl = document.getElementById('rngHue');
-    const valHueEl = document.getElementById('valHue');
-    if (hueEl) {
-      hueEl.value = Math.round(p.hue);
-      updateSliderFill(hueEl);
-    }
-    if (valHueEl) valHueEl.textContent = `${Math.round(p.hue)}°`;
-    const satEl = document.getElementById('rngSat');
-    satEl.value = Math.round(p.sat * 255);
-    document.getElementById('valSat').textContent = `${Math.round(p.sat * 100)}%`;
-    satEl.setAttribute('aria-valuetext', document.getElementById('valSat').textContent);
-    updateSliderFill(satEl);
-    document.querySelectorAll('[data-white]').forEach(btn => {
-      const target = WHITE_TONES[btn.dataset.white];
-      const match = Math.round(p.sat * 255) === target.s &&
-        (target.s === 0 || Math.round(p.hue / 360 * 255) === Math.round(target.h / 360 * 255));
-      btn.setAttribute('aria-pressed', String(match));
+    hueEl.value = Math.round(p.hue);
+    updateSliderFill(hueEl);
+    document.getElementById('valHue').textContent = Math.round(p.hue) + '°';
+    document.querySelectorAll('#paletteGrid .swatch-btn').forEach((btn,i) => {
+      const slot = MAIN_SWATCHES[i];
+      const active = selected === slot;
+      btn.title = slot.id === 'frost' && whitePreviewOnly(eff?.id) ? '纯白（此固件仅预览）' : slot.name;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
     });
   }
 
@@ -6878,38 +7166,51 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     });
   });
 
-  // --- Module 1: Render All 19 VIA Effects + Hover Follow ---
+  // Native builds expose the two playback-driven modes in the existing grid.
   function renderLightModeGrid() {
     const grid = document.getElementById('lightModeGrid');
     grid.innerHTML = '';
-    const filtered = STATE.modeFilter === 'all'
-      ? VIA_EFFECTS
-      : VIA_EFFECTS.filter(e => e.cat === STATE.modeFilter);
+    const filtered = VIA_EFFECTS.filter(e => (!e.audio || audioAvailable) &&
+      (STATE.modeFilter === 'all' || e.cat === STATE.modeFilter));
+    grid.classList.toggle('music-grid', filtered.length === 21 || filtered.length === 14);
 
     filtered.forEach(eff => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'mode-btn' + (STATE.lightMode === eff.key ? ' active' : '');
-      const idStr = eff.id <= 18 ? `VIA #${String(eff.id).padStart(2, '0')}` : '网页独享';
-      btn.title = `${eff.name} (${idStr} · ${eff.desc})`;
+      btn.title = eff.name;
       btn.innerHTML = `<span class="m-name">${eff.name}</span>`;
       btn.addEventListener('click', () => {
-        STATE.lightMode = eff.key;
-        renderLightModeGrid();
-        // Immediate live visual demo trigger for reactive VIA modes!
-        const now = performance.now();
-        if (eff.key === 'STONE_MODE') {
-          STATE.ripples.push({ x: CENTER_ANCHOR.x, y: CENTER_ANCHOR.y, startTime: now, maxR: 980, strength: 1.0 });
-        } else if (eff.key === 'LASER_MODE') {
-          STATE.lasers.push({ x: keyG.cx, y: keyG.cy, row: keyG.row, uCenter: keyG.uCenter, startTime: now });
-        } else if (eff.key === 'SLOWLY_OFF_MODE') {
-          [keyG, keyH, keyB].forEach(kk => { kk.lastPressAt = now; });
-        } else if (eff.key === 'TRIGGER_COLOUR_MODE') {
-          STATE.triggerHueGlobal = (STATE.triggerHueGlobal + 55) % 360;
-          keyG.lastPressAt = now; keyG.triggerHue = STATE.triggerHueGlobal;
+        const restoreSolid = STATE.lightMode === 'TRIGGER_COLOUR_MODE' || rainbowSelected;
+        const leavingAudio = selectedAudio() && !eff.audio;
+        clearTimeout(audioDelay);
+        if (leavingAudio) {
+          audioPreview(false);
+          queueAudio(0);
         }
+        const previous = fadeColour;
+        STATE.lightMode = eff.key;
+        rainbowSelected = false;
+        chosenHue = false;
+        // On entry an old device may still have white from solid mode.
+        // Reset its mixer before a reactive effect can lift the dark pixels.
+        fadeColour = legacyDynamic() ? (previous?.sat ? previous : fadeFromRegular()) : null;
+        resetInteraction();
+        const restoreColour = (restoreSolid || legacySaturated) && eff.id === 6;
+        if (restoreColour) legacySaturated = false;
+        if (fadeColour) legacySaturated = true;
+        // No demo keys or previous key afterglow on effect entry.
+        STATE.ripples.length = 0;
+        STATE.lasers.length = 0;
+        KEYS.forEach(k => { k.lastPressAt = -99999; k.pressAnim = 0; });
+        renderLightModeGrid();
+        applyThemeAccent();
         updateStatusHUD();
-        syncLightingToHardware('effect');
+        syncLightingToHardware('effect', restoreColour || !!fadeColour || (leavingAudio && eff.type === 'single'));
+        if (leavingAudio && isHardwareConnected()) {
+          sendViaPacket([7, 3, 1, STATE.viaBrightness]);
+          sendViaPacket([7, 3, 3, STATE.viaSpeed]);
+        }
       });
       grid.appendChild(btn);
     });
@@ -6924,52 +7225,53 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
   });
 
   const paletteGrid = document.getElementById('paletteGrid');
-  PALETTE.forEach((p, idx) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'swatch-btn' + (idx === 0 ? ' active' : '');
-    btn.style.setProperty('--swatch-color', p.hex);
-    btn.title = `${p.name} (${p.hex})`;
-    btn.setAttribute('aria-label', p.name);
-    btn.addEventListener('click', () => {
-      paletteGrid.querySelectorAll('.swatch-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      STATE.colorIdx = idx;
-      STATE.customColor = null;
+  function selectMainColour(next) {
+    if (!next) return;
+    stopColourCycle();
+    clearTimeout(viaColorThrottleTimer);
+    clearTimeout(viaSaveTimer);
+    rainbowSelected = next === RAINBOW;
+    if (rainbowSelected) {
+      chosenHue = false;
+      STATE.stepIndex = -1;
       applyThemeAccent();
       updateStatusHUD();
       syncLightingToHardware('color');
-      if (STATE.sideBarMode === 'sync') syncSideBarToHardware();
-    });
-    paletteGrid.appendChild(btn);
-  });
-
-  function selectMainColour(hue, satByte) {
-    const sat = satByte / 255;
-    const rgb = hsvToRgb(hue, sat, 1.0);
-    const hex = rgbToHex(...rgb);
-    STATE.customColor = { name: satByte ? `自定义 ${hue}°` : '中性白', hex, rgb, hue, sat };
-    paletteGrid.querySelectorAll('.swatch-btn').forEach(b => b.classList.remove('active'));
+      return;
+    }
+    const fade = legacyDynamic();
+    STATE.stepIndex = -1;
+    chosenHue = true;
+    legacySaturated = fade;
+    if (fade) {
+      fadeColour = next;
+      const slot = matchingSlot(next,true);
+      STATE.customColor = slot ? presetColour(slot,false) : makeColour(next.hue,179);
+    } else STATE.customColor = next;
     applyThemeAccent();
     updateStatusHUD();
     syncLightingToHardware('color');
-    if (STATE.sideBarMode === 'sync') {
+    if (!selectedAudio() && !fade && STATE.sideBarMode === 'sync') {
       if (sideBriTimer) clearTimeout(sideBriTimer);
       sideBriTimer = setTimeout(() => syncSideBarToHardware(), 60);
     }
   }
+  MAIN_SWATCHES.forEach(slot => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'swatch-btn';
+    btn.dataset.tone = slot.id;
+    btn.style.setProperty('--swatch-color', slot.hex);
+    btn.title = slot.name;
+    btn.setAttribute('aria-label', slot.name);
+    // Re-apply even when active: a hardware Fn change may have moved the
+    // keyboard to a different colour without notifying the page.
+    btn.addEventListener('click', () => selectMainColour(slot === RAINBOW ? slot : presetColour(slot,legacyDynamic())));
+    paletteGrid.appendChild(btn);
+  });
 
-  document.querySelectorAll('[data-white]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const tone = WHITE_TONES[btn.dataset.white];
-      selectMainColour(tone.h, tone.s);
-    });
-  });
   document.getElementById('rngHue').addEventListener('input', e => {
-    selectMainColour(Number(e.target.value), Number(document.getElementById('rngSat').value));
-  });
-  document.getElementById('rngSat').addEventListener('input', e => {
-    selectMainColour(Number(document.getElementById('rngHue').value), Number(e.target.value));
+    selectMainColour(makeColour(Number(e.target.value),legacyDynamic() ? 255 : 179));
   });
 
   document.getElementById('rngBrightness').addEventListener('input', (e) => {
@@ -7056,6 +7358,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
       if (viaHidDevice && e.device === viaHidDevice) {
         stopSideKeepalive();
         stopTelemetryPolling();
+        resetInteraction();
         viaHidDevice = null;
         viaProtocolVer = 0;
         SIDE_HW.supported = false;
@@ -7720,102 +8023,162 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     });
   });
 
-  // --- Desktop Shell (.exe) Version & Hot-Update Hook ---
+  // --- Desktop updates. A legacy EXE can rewrite version.json, but cannot
+  // claim support for the native updater by changing the HTML version. ---
   async function initDesktopShellBridge() {
-    if (!location.protocol.startsWith('http')) return;
-    try {
-      const r = await fetch('/api/version', { cache: 'no-store' });
-      if (!r.ok) return;
-      const info = await r.json();
-      const verEl = document.getElementById('appVerLabel');
-      const updBtn = document.getElementById('btnCheckHotUpdate');
-      const trayBtn = document.getElementById('btnMinToTray');
-      if (verEl && info.version) verEl.textContent = `v${info.version}`;
-      if (trayBtn) {
-        trayBtn.style.display = 'inline-flex';
-        trayBtn.dispatchEvent(new Event('glass-measure'));
-        trayBtn.addEventListener('click', async () => {
-          try { await fetch('/api/window/tray', { cache: 'no-store' }); } catch (_) {}
-          window.close();
-        });
+    const el = id => document.getElementById(id);
+    const trigger = el('btnCheckHotUpdate'), dialog = el('driverUpdate');
+    const action = el('updAction'), download = el('updDownload'), tray = el('btnMinToTray');
+    const releases = 'https://github.com/zengxun33/meow-q101-driver/releases/';
+    const local = location.protocol === 'http:' && location.hostname === '127.0.0.1';
+    const get = async path => {
+      const r = await fetch(path, {cache:'no-store', signal:AbortSignal.timeout(4500)});
+      if (!r.ok) throw Error('unavailable');
+      return r.json();
+    };
+    const command = async path => {
+      const r = await fetch(path, {method:'POST', headers:{'X-Meow-Update':'1'}, cache:'no-store'});
+      if (!r.ok) throw Error('unavailable');
+      return r.json();
+    };
+    let info = local ? await get('/api/version').catch(() => null) : null;
+    if (info && info.host !== 'STARBUFF_Q101_Driver.exe' && !info.nativeHid) info = null;
+    let busy = false, restarting = false, currentVersion = false, pending = info?.desktopUpdate || '';
+    const initial = info;
+    const legacy = !!info && !info.desktopVersion;
+    function label() {
+      const available = !!pending || legacy;
+      trigger.toggleAttribute('data-pending',available);
+      el('updBtnLabel').textContent = available ? '升级' : '更新';
+      trigger.title = available ? '有可用的桌面驱动更新' : '检查更新';
+      trigger.style.display = 'inline-flex';
+      trigger.dispatchEvent(new Event('glass-measure'));
+      el('appVerLabel').textContent = info?.version ? (legacy ? '界面 v' : 'v') + info.version : '';
+    }
+    function view(title, desc, button, link) {
+      el('updTitle').textContent = title;
+      el('updBuild').textContent = info ? (legacy ? '界面 v' + info.version + ' · 旧版桌面程序' :
+        '桌面程序 v' + info.desktopVersion + (info.desktopVersion !== info.version ? ' · 界面 v' + info.version : '')) : '独立网页版';
+      el('updDesc').textContent = desc;
+      action.hidden = !button || !!link;
+      action.textContent = button || '';
+      action.disabled = busy || restarting;
+      download.hidden = !link;
+      download.textContent = link ? button : '';
+      if (link) download.href = link;
+      else download.removeAttribute('href');
+    }
+    function ready() {
+      view('发现新版 v' + pending, '重启后保留个人设置，键盘固件不变。', '更新并重启');
+    }
+    async function openPanel() {
+      if (!dialog.open) dialog.showModal();
+      if (!info) {
+        view('下载驱动', '使用便携版可以接收后续更新。', '查看最新版本', releases+'latest');
+        return;
       }
-      // Also notify system tray when user clicks the window's top-right X close button!
-      window.addEventListener('pagehide', () => {
-        if (nativeDaemonMode && navigator.sendBeacon) {
-          navigator.sendBeacon('/api/window/tray');
-        }
+      if (legacy) {
+        // All legacy versions can open a download, none has an EXE installation API.
+        view('升级桌面程序', '正在读取版本信息…');
+        const manifest = await get('/version.json').catch(() => null);
+        const v = manifest?.version;
+        const url = releases+'download/v'+v+'/Meow-Q101-Upgrade.exe';
+        const verifiedLink = v === info.version && /^\d+\.\d+\.\d+$/.test(v) &&
+          manifest?.upgradeUrl === url && /^[\da-f]{64}$/i.test(manifest?.upgradeSha256 || '');
+        if (verifiedLink) view('升级桌面程序', '首次升级请运行下载的助手，按提示退出旧驱动。以后可在这里直接更新。', '下载升级助手', url);
+        else view('升级桌面程序', '请从发布页下载升级助手或完整便携版。', '查看最新版本', releases+'latest');
+        return;
+      }
+      if (restarting || info.updating) { view('正在更新', '请完成桌面确认，驱动会在安装后重新连接。'); return; }
+      if (pending) { ready(); return; }
+      if (!info.hasRemoteUrl && !info.manualUpdate) { view('手动更新', '此版本未配置在线更新。', '查看最新版本', releases+'latest'); return; }
+      if (busy) return;
+      busy = true;
+      currentVersion = false;
+      view('检查更新', '正在获取最新版本…');
+      try {
+        const result = await command('/api/check-update');
+        if (!result.ok) throw Error();
+        if (result.desktop) { pending = result.version; label(); ready(); }
+        else if (result.updated) { location.reload(); }
+        else { currentVersion = true; view('已是最新版本', '当前桌面驱动无需更新。', '完成'); }
+      } catch (_) {
+        view('暂时无法检查更新', '请检查网络后重试，或手动下载便携版。','重试');
+      } finally { busy = false; action.disabled = false; }
+    }
+    dialog.querySelector('.dismiss').onclick = () => dialog.close();
+    trigger.addEventListener('click',openPanel);
+    action.onclick = async () => {
+      if (busy || restarting) return;
+      if (!pending) {
+        if (currentVersion) dialog.close();
+        else await openPanel();
+        return;
+      }
+      busy = true;
+      action.disabled = true;
+      try {
+        const result = await command('/api/desktop-update');
+        if (!result.ok) throw Error();
+        restarting = true;
+        view('等待桌面确认', '确认后将校验下载文件并重启驱动。');
+        await monitor();
+      } catch (_) { view('暂时无法启动更新', '请重试，或手动下载最新版本。','重试'); }
+      finally { busy=false; action.disabled=false; }
+    };
+    label();
+    if (!info) return;
+    if (tray) {
+      tray.style.display = 'inline-flex';
+      tray.dispatchEvent(new Event('glass-measure'));
+      tray.addEventListener('click', async () => {
+        try { await fetch('/api/window/tray', {cache:'no-store'}); } catch (_) {}
+        window.close();
       });
-      if (updBtn) {
-        const updLbl = document.getElementById('updBtnLabel') || updBtn;
-        const setUpdLabel = (txt) => {
-          updLbl.textContent = txt;
-          updBtn.dispatchEvent(new Event('glass-measure'));
-        };
-        updBtn.style.display = 'inline-flex';
-        updBtn.dispatchEvent(new Event('glass-measure'));
-        const loadedAppVersion = info.version || '';
-        // If daemon auto-updated in background shortly after launch, smoothly notify & reload!
-        if (info.hasRemoteUrl && loadedAppVersion) {
-          setTimeout(async () => {
-            try {
-              const r2 = await fetch('/api/version', { cache: 'no-store' });
-              if (!r2.ok) return;
-              const info2 = await r2.json();
-              if (info2 && info2.version && info2.version !== loadedAppVersion) {
-                showGlassToast({
-                  title: `已自动热更新至 v${info2.version}`,
-                  description: '正在为你刷新至最新驱动界面…',
-                  badge: '✓',
-                  badgeColor: '#059669'
-                });
-                setTimeout(() => location.reload(), 1400);
-              }
-            } catch (_) {}
-          }, 5500);
+    }
+    window.addEventListener('pagehide', () => {
+      if (!restarting && nativeDaemonMode && navigator.sendBeacon) navigator.sendBeacon('/api/window/tray');
+    });
+    if (legacy) {
+      const key = 'meow-desktop-upgrade-' + info.version;
+      try {
+        if (!localStorage.getItem(key)) {
+          localStorage.setItem(key,'1');
+          showGlassToast({title:'桌面程序可升级',description:'点击左上角「升级」获取新版桌面功能。',badge:'↑',badgeColor:'#2088ff'});
         }
-        updBtn.addEventListener('click', async () => {
-          setUpdLabel('检查中…');
-          try {
-            const ur = await fetch('/api/check-update', { cache: 'no-store' });
-            const res = await ur.json();
-            if (res.updated) {
-              showGlassToast({
-                title: `已热更新至 v${res.version || ''}`,
-                description: res.message || '热更新已完成，正在为你刷新驱动界面…',
-                badge: '✓',
-                badgeColor: '#059669'
-              });
-              setTimeout(() => location.reload(), 1200);
-            } else if (res.ok === false) {
-              setUpdLabel('更新');
-              showGlassToast({
-                title: '检查更新失败',
-                description: res.message || '未能连接 GitHub 更新源，请检查网络或代理后重试',
-                badge: '!',
-                badgeColor: '#e11d48'
-              });
-            } else {
-              showGlassToast({
-                title: '已是最新版本',
-                description: res.message || `当前 Meow Studio Q101 v${info.version} 已是最新`,
-                badge: '✓',
-                badgeColor: '#2563eb'
-              });
-              setUpdLabel('最新');
-              setTimeout(() => { setUpdLabel('更新'); }, 2400);
-            }
-          } catch (_) {
-            setUpdLabel('更新');
-            showGlassToast({
-              title: '检查更新失败',
-              description: '未能连接更新服务，请确认网络或稍后重试',
-              badge: '!',
-              badgeColor: '#e11d48'
-            });
-          }
-        });
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
+    let reading = false;
+    async function monitor() {
+      if (reading || (document.hidden && !restarting) || (busy && !restarting)) return;
+      reading = true;
+      try {
+        const next = await get('/api/version');
+        if (!next?.version) return;
+        if (next.version !== initial.version || next.desktopVersion !== initial.desktopVersion) {
+          restarting = true;
+          location.reload();
+          return;
+        }
+        const changed = pending !== (next.desktopUpdate || '');
+        const wasUpdating = restarting || info.updating;
+        info = next;
+        pending = next.desktopUpdate || '';
+        restarting = !!next.updating;
+        if (changed) {
+          label();
+          if (dialog.open && pending && !restarting) ready();
+        }
+        if (wasUpdating && !restarting && dialog.open && pending) ready();
+      } catch (_) { /* the local service is briefly unavailable during replacement */ }
+      finally { reading=false; }
+    }
+    window.addEventListener('focus',monitor);
+    async function poll() {
+      await monitor();
+      setTimeout(poll,restarting ? 1200 : 12000);
+    }
+    setTimeout(poll,5500);
   }
 
   /* =========================================================================

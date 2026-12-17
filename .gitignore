@@ -32,3 +32,6 @@ desktop.ini
 .vscode/
 .idea/
 *.lnk
+
+# Backups made by the desktop upgrade helper
+Meow-backup/
