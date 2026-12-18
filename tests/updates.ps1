@@ -7,6 +7,12 @@ if ($LASTEXITCODE) { throw "Cannot compile updater tests" }
 & $test $root
 if ($LASTEXITCODE) { throw "Update tests failed" }
 
+$firmwareTest = Join-Path $root 'dist\compile\FirmwareTests.exe'
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe ("/out:" + $firmwareTest) (Join-Path $PSScriptRoot 'FirmwareTests.cs')
+if ($LASTEXITCODE) { throw "Cannot compile firmware preparation tests" }
+& $firmwareTest $root
+if ($LASTEXITCODE) { throw "Firmware tests failed" }
+
 # Compare the actual ZIP, manifest and helper destined for release.
 $dist = Join-Path $root 'dist'
 foreach ($name in @('SHA256SUMS.txt','version.json')) {

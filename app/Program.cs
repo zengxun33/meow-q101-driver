@@ -2422,6 +2422,27 @@ namespace StarbuffQ101Driver
 
                 ctx.Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
                 ctx.Response.Headers["Pragma"] = "no-cache";
+                // Only return verified bytes for an explicit local request. No client URL or file path.
+                if (rawPath == "/api/firmware/prepare")
+                {
+                    var req = ctx.Request;
+                    if (!UpdateCore.LocalRequest(req.HttpMethod, req.Url.Authority, req.Headers["Origin"],
+                        req.Headers["X-Meow-Firmware"], Port) || req.HasEntityBody || req.ContentLength64 > 0 ||
+                        req.Url.Query.Length != 0)
+                    {
+                        WriteBytes(ctx.Response,403,"text/plain",new byte[0]);
+                        return;
+                    }
+                    byte[] image;
+                    try { image = Firmware044.Prepare(); }
+                    catch (WebException) { WriteBytes(ctx.Response,502,"text/plain",new byte[0]); return; }
+                    catch (InvalidDataException) { WriteBytes(ctx.Response,422,"text/plain",new byte[0]); return; }
+                    catch (Exception) { WriteBytes(ctx.Response,500,"text/plain",new byte[0]); return; }
+                    if (image == null) { WriteBytes(ctx.Response,409,"text/plain",new byte[0]); return; }
+                    ctx.Response.Headers["Content-Disposition"] = "attachment; filename=\"" + Firmware044.FileName + "\"";
+                    WriteBytes(ctx.Response,200,"application/octet-stream",image);
+                    return;
+                }
                 // Never expose desktop installation to cross-origin requests or wildcard CORS.
                 if (rawPath.Equals("/api/desktop-update",StringComparison.OrdinalIgnoreCase) ||
                     rawPath.Equals("/api/check-update",StringComparison.OrdinalIgnoreCase))
@@ -2521,7 +2542,7 @@ namespace StarbuffQ101Driver
                     string json = "{\"version\":\"" + EscapeJson(ver) +
                                   "\",\"host\":\"STARBUFF_Q101_Driver.exe\",\"nativeHid\":true,\"port\":" + Port +
                                   ",\"autoStart\":" + (IsAutoStartEnabled() ? "true" : "false") +
-                                  ",\"desktopVersion\":\""+UpdateCore.NativeVersion+"\",\"manualUpdate\":true" +
+                                  ",\"desktopVersion\":\""+UpdateCore.NativeVersion+"\",\"manualUpdate\":true,\"firmwareGenerator\":\"0.4.4\"" +
                                   ",\"desktopUpdate\":\""+(next==null?"":next.version)+"\"" +
                                   ",\"updating\":"+(Volatile.Read(ref applying)!=0?"true":"false")+
                                   ",\"hasRemoteUrl\":" + (!string.IsNullOrWhiteSpace(RemoteManifestUrl) ? "true" : "false") + "}";

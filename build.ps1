@@ -57,13 +57,21 @@ $icoPath = Join-Path $Root "app\meow_desktop.ico"
 $outExe  = Join-Path $Root "STARBUFF_Q101_Driver.exe"
 $srcCs   = Join-Path $Root "app\Program.cs"
 
+# Share exactly the data from the standalone 0.4.4 generator. No base BIN or HTML in the EXE.
+$generator = Join-Path $Root 'firmware-patches\0.4.4\Meow-Q101-RGB-v0.4.4.html'
+$patch = [regex]::Match((Get-Content -LiteralPath $generator -Raw -Encoding UTF8), '(?m)^const delta = (\[[^\r\n]+\]);\r?$')
+if (-not $patch.Success) { throw 'Firmware delta missing' }
+$delta = Join-Path $privateDir 'meow-rgb-044.delta'
+[IO.File]::WriteAllText($delta, $patch.Groups[1].Value, [Text.Encoding]::ASCII)
+
 & $csc /nologo /unsafe /target:winexe /optimize+ `
     ("/win32icon:" + $icoPath) `
     ("/out:" + $outExe) `
     /r:System.Windows.Forms.dll `
     /r:System.Drawing.dll `
     /r:System.Web.Extensions.dll `
-    $srcCs (Join-Path $Root "app\MainAudio.cs") $core $versionCs
+    ("/resource:" + $delta + ",meow-rgb-044.delta") `
+    $srcCs (Join-Path $Root "app\MainAudio.cs") (Join-Path $Root "app\Firmware044.cs") $core $versionCs
 if ($LASTEXITCODE -ne 0) { throw "csc.exe failed with exit code $LASTEXITCODE" }
 
 Write-Host "Built $outExe ($([Math]::Round((Get-Item $outExe).Length / 1024, 1)) KB)" -ForegroundColor Green

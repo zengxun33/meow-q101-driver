@@ -15,9 +15,11 @@ const manifest=JSON.parse(fs.readFileSync(path.join(base,'dist','version.json'),
   p.setDefaultTimeout(12000);
   const old=['legacy','tamper'].includes(profile);
   const info={version:manifest.version,host:'STARBUFF_Q101_Driver.exe',nativeHid:true,hasRemoteUrl:profile!=='offline'};
-  if(!old) Object.assign(info,{desktopVersion:manifest.version,desktopUpdate:profile==='pending'?'1.5.3':'',updating:false});
+  if(!old) Object.assign(info,{desktopVersion:manifest.version,desktopUpdate:profile==='pending'?'1.5.4':'',updating:false});
   const requests=[],errors=[];
-  let docCount=0, hid={};
+  if (profile==='current') info.firmwareGenerator='0.4.4';
+  const fwRequests=[];
+  let docCount=0, hid={}, fwStatus=502;
   p.on('pageerror',err=>errors.push(err.message));
   await p.addInitScript(()=>{delete Navigator.prototype.hid;});
   await p.route('**/*',async r=>{
@@ -27,13 +29,21 @@ const manifest=JSON.parse(fs.readFileSync(path.join(base,'dist','version.json'),
     if(u.pathname==='/api/version')return r.fulfill({json:profile==='web'?{}:info});
     if(u.pathname==='/version.json')return r.fulfill({json:profile==='tamper'?{...manifest,upgradeUrl:'https://example.invalid/x.exe'}:manifest});
     if(u.pathname==='/api/hid/state')return hid===null?r.fulfill({status:503}):r.fulfill({json:{nativeDaemon:true,mainAudio:!old,connected:false,linkAwake:false,sideCfg:{mode:'release'},...hid}});
+    if(u.pathname==='/api/firmware/prepare'){
+      fwRequests.push([q.method(),q.headers()['x-meow-firmware'],q.headers().origin,q.postData()]);
+      const code=fwStatus;
+      if(code===0)await new Promise(resolve=>setTimeout(resolve,300));
+      if(code!==200&&code!==201&&code!==0)return r.fulfill({status:code});
+      const body=code===201?fs.readFileSync(process.env.MEOW_TEST_IMAGE):Buffer.alloc(131060);
+      return r.fulfill({status:200,contentType:'application/octet-stream',body,headers:{'content-length':String(body.length)}}).catch(()=>{});
+    }
     if(u.pathname==='/api/check-update'||u.pathname==='/api/desktop-update'){
       requests.push([u.pathname,q.method(),q.headers()['x-meow-update'],q.headers().origin]);
       if(profile==='error')return r.fulfill({json:{ok:false}});
       if(profile==='current')return r.fulfill({json:{ok:true,updated:false}});
-      info.desktopUpdate='1.5.3';
+      info.desktopUpdate='1.5.4';
       if(u.pathname==='/api/desktop-update')info.updating=true;
-      return r.fulfill({json:{ok:true,version:'1.5.3',desktop:true}});
+      return r.fulfill({json:{ok:true,version:'1.5.4',desktop:true}});
     }
     return r.fulfill({json:{}});
   });
@@ -142,18 +152,68 @@ const manifest=JSON.parse(fs.readFileSync(path.join(base,'dist','version.json'),
       await update(fields);
       await p.waitForFunction(text=>{
         const entry=document.querySelector('#updFirmware');
-        return text ? !entry.hidden&&entry.textContent===text+' ↗' : entry.hidden;
+        return text ? !entry.hidden&&entry.textContent===text+' ›' : entry.hidden;
       },label);
       assert.equal(await guideButton.isVisible(),!label);
       assert.equal(await entry.getAttribute('href'),'https://github.com/zengxun33/meow-q101-driver/'+
         (label==='固件可选升级'?'releases/tag/firmware-v0.4.4':'blob/main/docs/FIRMWARE.md'));
       assert.equal(await entry.getAttribute('data-offer')!==null,label==='固件可选升级');
     }
+    const generate=dlg.locator('#generateBin'), save=dlg.locator('#saveBin');
+    await guideButton.click();
+    await dlg.locator('#prepareFromGuide').click();
+    assert.equal(fwRequests.length,0);
+    assert.equal(await save.isHidden(),true);
+    if(process.env.PREVIEW_DIR)await dlg.screenshot({path:path.join(process.env.PREVIEW_DIR,'before.png')});
+    for (const [code,msg] of [[502,'下载失败'],[409,'已有生成任务'],[422,'校验未通过'],[200,'校验未通过']]){
+      fwStatus=code;
+      await generate.click();
+      await p.waitForFunction(val=>document.querySelector('#prepStatus').textContent.includes(val), msg);
+      assert.equal(await save.getAttribute('href'),null);
+      assert.equal(await generate.isEnabled(),true);
+    }
+    await dlg.locator('#backFromPrep').click();
+    await dlg.locator('#backToUpdate').click();
+    await update({});
+    await entry.click();
+    await generate.waitFor();
+    assert.equal(fwRequests.length,4);
+    fwStatus=0;
+    await generate.click();
+    await p.waitForFunction(()=>document.querySelector('#generateBin').disabled);
+    await generate.evaluate(b=>b.click());
+    await dlg.locator('#backFromPrep').click();
+    assert.ok(await a.isVisible());
+    await update({sideVersion:'3.1.105',sideBuild:0x4d05});
+    await entry.click();
+    assert.match(await dlg.locator('#prepStatus').textContent(),/Meow RGB/);
+    await p.waitForTimeout(400);
+    assert.equal(fwRequests.length,5);
+    assert.ok(await save.isHidden());
+    if(process.env.MEOW_TEST_IMAGE){
+      fwStatus=201;
+      const [d]=await Promise.all([p.waitForEvent('download'),generate.click()]);
+      assert.equal(d.suggestedFilename(),'Meow-Q101-CS836B-V0109-RGB-0.4.4-EXPERIMENTAL.bin');
+      assert.ok(fs.readFileSync(await d.path()).equals(fs.readFileSync(process.env.MEOW_TEST_IMAGE)));
+      assert.match(await dlg.locator('#prepBuild').textContent(),/7A1501EB/);
+      assert.equal(await dlg.locator('#completedGuide').getAttribute('href'),'https://github.com/zengxun33/meow-q101-driver/blob/v1.5.3/docs/FLASH.md');
+      assert.ok(await dlg.locator('#completedGuide').isVisible());
+      const [again]=await Promise.all([p.waitForEvent('download'),save.click()]);
+      assert.ok(fs.readFileSync(await again.path()).equals(fs.readFileSync(process.env.MEOW_TEST_IMAGE)));
+      assert.equal(fwRequests.length,6);
+      if(process.env.PREVIEW_DIR)await dlg.screenshot({path:path.join(process.env.PREVIEW_DIR,'done.png')});
+    }
+    for(const call of fwRequests)assert.deepEqual(call,['POST','1','http://127.0.0.1:59137',null]);
+    await dlg.locator('#backFromPrep').click();
+    assert.equal(await save.getAttribute('href'),null);
     assert.equal(requests.length,requestCount);
+    console.log('PASS firmware generation opt-in, unknown + known, integrity, close/cancel, retry and no duplicate requests');
+
     console.log('PASS firmware guide, copy allowlist, clipboard fallback, sleep, disconnect, firmware state, no update writes');
   }
   if(profile==='pending'||profile==='web'||profile==='offline'){
     await guideButton.click();
+    assert.ok(await dlg.locator('#prepareFromGuide').isHidden());
     await p.keyboard.press('Escape');
     await trigger.click();
     await dlg.waitFor();
@@ -168,6 +228,7 @@ const manifest=JSON.parse(fs.readFileSync(path.join(base,'dist','version.json'),
     await p.waitForFunction(()=>document.getElementById('appVerLabel').textContent.startsWith('v'));
     assert.equal(docCount,2);
   }
+  if(profile!=='current')assert.deepEqual(fwRequests,[]);
   assert.deepEqual(errors,[]);
   console.log('PASS',profile);
   await p.close();

@@ -94,17 +94,27 @@ namespace StarbuffQ101Driver
             if (!address.IsAbsoluteUri || address.Scheme != Uri.UriSchemeHttps || !address.IsDefaultPort ||
                 address.UserInfo.Length != 0 || address.Fragment.Length != 0) return false;
             return (address.Host == "github.com" && address.AbsoluteUri.StartsWith(Repo, StringComparison.Ordinal)) ||
-                address.Host == "release-assets.githubusercontent.com" || address.Host == "objects.githubusercontent.com" ||
-                address.Host == "github-releases.githubusercontent.com";
+                IsReleaseAssetHost(address);
+        }
+
+        internal static bool IsReleaseAssetHost(Uri address)
+        {
+            return address.Host == "release-assets.githubusercontent.com" || address.Host == "objects.githubusercontent.com" ||
+                   address.Host == "github-releases.githubusercontent.com";
         }
 
         // No cookies or credentials. Only the built-in repository can supply a native upgrade.
         internal static byte[] Download(string url, int limit, bool official)
         {
+            return DownloadChecked(url, limit, official ? (Func<Uri,bool>)AllowAsset : null);
+        }
+
+        internal static byte[] DownloadChecked(string url, int limit, Func<Uri,bool> allowed)
+        {
             Uri next = new Uri(url);
             for (int i=0; i<6; i++)
             {
-                if (next.Scheme != Uri.UriSchemeHttps || (official && !AllowAsset(next)))
+                if (next.Scheme != Uri.UriSchemeHttps || (allowed != null && !allowed(next)))
                     throw new InvalidDataException("更新地址不受信任。");
                 var req = (HttpWebRequest)WebRequest.Create(next);
                 req.AllowAutoRedirect = false;

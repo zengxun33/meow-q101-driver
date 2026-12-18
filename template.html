@@ -2849,7 +2849,7 @@
   #driverUpdate footer a, #driverUpdate footer button { color: var(--text-muted); }
   #driverUpdate footer button { border: 0; padding: 0; background: transparent; }
   #driverUpdate footer button:hover { color: white; }
-  #driverUpdate #guideTitle:focus { outline: none; }
+  #driverUpdate #guideTitle:focus, #driverUpdate #prepTitle:focus, #driverUpdate #completedGuide:focus:not(:focus-visible) { outline: none; }
   #guideReport { width: 100%; resize: none; font: inherit; color: var(--text-primary);
     background: #080b13; margin-top: 10px; border: 1px solid var(--border-strong);
     border-radius: 9px; padding: 8px; user-select: text; }
@@ -2882,7 +2882,21 @@
       <textarea id="guideReport" aria-label="检测信息，按 Ctrl+C 复制" rows="5" readonly hidden></textarea>
       <footer>
         <button type="button" id="backToUpdate">‹ 返回</button>
+        <button type="button" id="prepareFromGuide" hidden>准备固件 ›</button>
         <a href="https://github.com/zengxun33/meow-q101-driver/blob/main/docs/FIRMWARE.md" target="_blank" rel="noopener noreferrer">查看核对步骤 ↗</a>
+      </footer>
+    </section>
+    <section id="firmwarePrep" hidden aria-labelledby="prepTitle">
+      <h2 id="prepTitle" tabindex="-1">主键灯效 v0.4.4</h2>
+      <small id="prepBuild"></small>
+      <p id="prepStatus" role="status"></p>
+      <button class="primary" type="button" id="generateBin">已确认兼容，生成固件</button>
+      <a id="completedGuide" class="primary" hidden target="_blank" rel="noopener noreferrer">查看刷写步骤 ↗</a>
+      <footer>
+        <button type="button" id="backFromPrep">‹ 返回</button>
+        <a hidden id="manualPatch" href="https://github.com/zengxun33/meow-q101-driver/releases/tag/firmware-v0.4.4" target="_blank" rel="noopener noreferrer">离线生成 ↗</a>
+        <a id="prepGuide" href="https://github.com/zengxun33/meow-q101-driver/blob/v1.5.3/docs/FLASH.md" target="_blank" rel="noopener noreferrer">刷机教程 ↗</a>
+        <a id="saveBin" download="Meow-Q101-CS836B-V0109-RGB-0.4.4-EXPERIMENTAL.bin" hidden>再次保存</a>
       </footer>
     </section>
   </dialog>
@@ -6718,6 +6732,101 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
         : '当前无法确定固件版本。请将检测信息和键盘底标型号交给维护者核对。';
   }
 
+  // A generator-capable desktop is required. A legacy host can have newer HTML.
+  let canPrepareFirmware = false;
+  function initFirmwarePreparation(dialog, info, switchView) {
+    const id = key => document.getElementById(key);
+    canPrepareFirmware = info?.firmwareGenerator === '0.4.4';
+    if (!canPrepareFirmware) return;
+    const panel = id('firmwarePrep'), generate = id('generateBin'), save = id('saveBin');
+    const title = id('prepTitle'), build = id('prepBuild'), status = id('prepStatus');
+    const guideEntry = id('prepareFromGuide'), link = id('updFirmware');
+    let fromGuide = false, request = null, fileUrl = '';
+    function reset() {
+      if (request) request.abort();
+      request = null;
+      if (fileUrl) URL.revokeObjectURL(fileUrl);
+      fileUrl = '';
+      save.removeAttribute('href');
+      save.hidden = true;
+      id('completedGuide').hidden = true;
+      id('prepGuide').hidden = false;
+      panel.hidden = true;
+    }
+    function show(guide) {
+      fromGuide = guide;
+      id('firmwareGuide').hidden = id('updateBody').hidden = true;
+      panel.hidden = false;
+      dialog.setAttribute('aria-labelledby','prepTitle');
+      dialog.setAttribute('aria-describedby','prepStatus');
+      title.textContent = '主键灯效 v0.4.4';
+      build.textContent = '实验固件 · 仅限 MQ80-CS836B-V0109-20241220';
+      const knownMeow = !guide && !link.hasAttribute('data-offer');
+      status.textContent = (knownMeow ? '已识别 Meow RGB，使用正常可保留现状。' : '请先核对键盘型号与原厂固件。') +
+        '刷写有损坏风险，尚无已验证的强制恢复方法。';
+      generate.hidden = generate.disabled = false;
+      generate.textContent = '已确认兼容，生成固件';
+      id('manualPatch').hidden = true;
+      title.focus();
+    }
+    guideEntry.hidden = false;
+    guideEntry.onclick = () => show(true);
+    link.onclick = e => { e.preventDefault(); show(false); };
+    id('backFromPrep').onclick = () => {
+      reset();
+      switchView(fromGuide);
+      if (fromGuide) guideEntry.focus();
+    };
+    dialog.addEventListener('close',reset);
+    generate.onclick = async () => {
+      if (request || panel.hidden || !dialog.open) return;
+      const task = request = new AbortController();
+      const active = () => request === task && dialog.open && !panel.hidden;
+      const timer = setTimeout(() => task.abort(),65000);
+      generate.disabled = true;
+      generate.textContent = '正在生成…';
+      status.textContent = '正在下载并校验 v3.1.0 基础文件，请稍候。';
+      id('manualPatch').hidden = true;
+      let failure = '下载失败，请检查网络后重试。';
+      try {
+        const r = await fetch('/api/firmware/prepare', {
+          method:'POST',headers:{'X-Meow-Firmware':'1'},cache:'no-store',redirect:'error',signal:task.signal
+        });
+        if (!active()) return;
+        if (r.status === 409) failure = '已有生成任务，请稍后重试。';
+        if (r.status === 422 || r.ok) failure = '固件校验未通过，未保存文件。';
+        if (!r.ok || r.headers.get('content-type') !== 'application/octet-stream' ||
+            r.headers.get('content-length') !== '131060') throw Error();
+        const data = await r.arrayBuffer();
+        const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),
+          b=>b.toString(16).padStart(2,'0')).join('');
+        if (!active()) return;
+        if (data.byteLength !== 131060 || hash !== '084ba157ca62008f8ca95dd54e42af3af11835f4215a7d4130fb402920572a78') throw Error();
+        fileUrl = URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}));
+        save.href = fileUrl;
+        generate.hidden = true;
+        save.hidden = false;
+        id('prepGuide').hidden = true;
+        id('completedGuide').href = id('prepGuide').href;
+        id('completedGuide').hidden = false;
+        title.textContent = '固件已生成';
+        build.textContent = 'v0.4.4 · 131060 字节 · CRC 7A1501EB';
+        status.textContent = '请在下载目录查看 BIN。刷写前先备份键位和宏，彻底退出托盘驱动，再用官方工具手动刷写。';
+        save.click();
+        id('completedGuide').focus();
+      } catch (_) {
+        if (!active()) return;
+        status.textContent = failure;
+        generate.textContent = '重试生成';
+        id('manualPatch').hidden = false;
+      } finally {
+        clearTimeout(timer);
+        if (request === task) { request = null; generate.disabled = false; }
+      }
+    };
+    updateFirmwareLink();
+  }
+
   function initFirmwareGuide(dialog, info) {
     const byId = id => document.getElementById(id);
     const guide = byId('firmwareGuide'), copy = byId('copyDiagnostic'), report = byId('guideReport');
@@ -6735,6 +6844,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
       if (show) refreshGuide();
       if (dialog.open) (show ? byId('guideTitle') : open.hidden ? byId('updFirmware') : open).focus();
     }
+    initFirmwarePreparation(dialog, info, switchView);
     open.onclick = () => switchView(true);
     byId('backToUpdate').onclick = () => switchView(false);
     dialog.addEventListener('close', () => switchView(false));
@@ -6793,7 +6903,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     link.href = project + (available ? 'releases/tag/firmware-v0.4.4' : 'blob/main/docs/FIRMWARE.md');
     link.title = hint;
     link.toggleAttribute('data-offer', available);
-    link.textContent = text ? text + ' ↗' : '';
+    link.textContent = text ? text + (canPrepareFirmware ? ' ›' : ' ↗') : '';
   }
 
   function updateSideHwNote() {
