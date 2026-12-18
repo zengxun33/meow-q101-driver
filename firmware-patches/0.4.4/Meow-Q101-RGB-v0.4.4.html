@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>Meow Studio · Q101 固件生成器</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0e1219;color:#eef3fa;font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif}
+main{max-width:660px;margin:6vh auto;padding:24px}header{display:flex;align-items:center;justify-content:space-between;letter-spacing:.08em;font-weight:650}
+small{font-size:12px;color:#ffc88c;background:#382c23;padding:3px 10px;border-radius:7px}
+h1{font-size:clamp(23px,5vw,33px);letter-spacing:-.03em;margin:32px 0 6px}p{margin:6px 0 15px;color:#bdc6d6}
+b{color:#f1f5fc}section{border:1px solid #303b4e;background:#171e29;border-radius:18px;margin:26px 0 16px;padding:23px}
+a{white-space:nowrap;color:#8ccaff;text-decoration:none}a:hover{text-decoration:underline}
+code{font:14px/1.6 Consolas,monospace;overflow-wrap:anywhere;color:#bee5ff}
+input{width:100%;color:#b5c2d5;margin:12px 0 6px;font-size:14px}input::file-selector-button,#save{font:600 14px "Segoe UI","Microsoft YaHei",sans-serif;border:0;border-radius:10px;cursor:pointer;padding:11px 17px;background:#9cd4ff;color:#0c2234;margin-right:12px}
+#save{display:inline-block;margin-top:14px}#save[hidden]{display:none}#message{margin:12px 0 0;color:#9ddfcb;font-size:14px}#message:empty{margin:0}#message.error{color:#ffb7ab}
+hr{margin:20px 0;border:0;border-top:1px solid #303b4e}footer{font-size:13px;color:#a7b5c8}
+</style>
+<main>
+<header>MEOW STUDIO <small>实验固件 · 0.4.4</small></header>
+<h1>Q101 主键灯效固件</h1>
+<p>仅适用已确认兼容 <code>MQ80-CS836B-V0109-20241220</code> 的键盘。此工具仅在本机处理文件，无法判断键盘型号。</p>
+<section>
+<b>1　<a href="https://github.com/xiaoliu-heng/q101-mq80-battery-bar/releases/download/v3.1.0/MQ80-CS836B-V0109-20241220-BatteryBar-SideHID-v3.1.0-USB-RF-EXPERIMENTAL.bin" target="_blank" rel="noopener noreferrer">下载上游 v3.1.0 基础文件 ↗</a></b>
+<p>已保存该文件可直接选择。无需先将它刷入键盘。</p>
+<hr>
+<label for="file"><b>2　选择基础 BIN 文件</b></label>
+<input id="file" type="file" accept=".bin" aria-describedby="message">
+<p id="message" role="status"></p>
+<a id="save" hidden>保存 v0.4.4 固件</a>
+</section>
+<p>刷写可能导致键盘无法启动，尚无已验证的强制恢复方法。请先备份键位和宏，阅读<a href="https://github.com/zengxun33/meow-q101-driver/blob/firmware-v0.4.4/firmware-patches/0.4.4/FLASH-v0.4.4.md" target="_blank" rel="noopener noreferrer">刷机教程 ↗</a>，核对机型和 CRC 后再决定。</p>
+<footer>本工具不连接键盘，也不会自动刷写。生成后可关闭此页。</footer>
+</main>
+<script>
+'use strict';
+const delta = [[24,"f4ff"],[42196,"6f50c15e"],[42860,"411106c6a381013ab7de0120b7220800938242cc938582f3170f0000130faf12"],[42894,"310b914663f3c60009467a9603460600b707148083a70720b58383d605003387d7404207418303d5250001c96367c70eb296118f6373c700b6872390f5000505130740059316870063f3a6"],[42970,"05452391a5007d153373e5022507b303e50296851386c50f23a005009105e39dc5fe03c6210ba54663e3c60ab385ce0003cec50dbd4f9a85414663e7c5027d469306e00263e0c50263e0d5021306c0039306900663e8c5001306a00463e6c5009306d009b385b640139615"],[43078,"b2959695138615009386250003455f003305c503130505041d8183c8310d83c7510b99cb93d7630093f7f70f0d47b3"],[43126,"e7028983b387e7023387d7010348a7218347972103478721ef502123938313ec7d13635403001303300505"],[43170,"fd1fe3960ff6b240410182802a344566c5807b6c5e51453a2f261d160f0a05020000"],[50946,"00"],[52094,"00"],[58080,"6f10111e"],[60004,"6f10c135"],[115056,"68c7"],[116832,"40fe"],[119005,"0308101d304b71a5ea"],[128004,"6f00d018"],[129709,"69"],[129711,"054d"],[129728,"130101ff23205100232261002324710023261101b712080003c3128b9303100163027314b7a2002093820272638a500cb7b20020938282bb6384500cb7b20020938282ee638e500ab7b20020938242026388500ab7c20020938202a66382500ab7c20020938242d4638c50083363f7003363030163060308b712080003c3528b6310030803c3128bb723040093830381b3d3630093f313006394032a130307006374f3001383070063740301130308003303130393c2f80f330757023307670013070708935387003307770013578700b3875702b38767009387070893d38700b387770093d787003308580233086800130808089353880033087800135888003307a702130707089353870033077700135787002380e500b387a7029387070893d38700b387770093d787002300f6003308a8021308080893538800330878001358880023800601130508008322010003234100832381008328c1001301010167800000b72208009382c2bf03c302001303f3ff93038000e37273f2931323009702000093820202b382720003c7020083c7120003c82200930800006ff01ff0ff000000ffc000007eff000000ff420000fcff00003cff008400ff00ff00ba0003c50400930570006316b50203c554009305d0046310b50203c5640093052005631ab5001305f00fa382a7001305700aa38fa4006fe00ee4130510006f0040246f00401ca384c700a381e702a3820700130860003308c8029305a05f9306f00f130508006364b5003305b540130535d0635405003305a040130515f0635405001305000063d4a600138506002383a7001305c83f6364b5003305b540130535d0635405003305a040130515f0635405001305000063d4a60013850600a383a7001305e81f6364b5003305b540130535d0635405003305a040130515f0635405001305000063d4a600138506002384a7006ff01ff113d555001305f5ff131545006308050793f5f501939525006ff0dff2130690062382c6c0a382f6c0130650002383c6c01306d004a383c6c06ff08fe600000000000000000000000000000000a380e70063040702130101ff23205100b78200009382e2c1b3d2e20093f21200b3025040a38257006f00801e6fe0dec7130510009305e00f6f0040120000000013131700130303203303f3403303034113532300330565021305050893538500330575001355850003c7628b83c7728b03c8828b6ff09fd2238fb4006f00801663800504b72708009387c7bf03ce0700631a0e0003ce9b00130e0e01135e5e00130e1e00137e7e00130e1e002380c701b7170800938737ba130e80022380c7016f309fb303c554009305d004631cb51003c56400930510046316b51003c50400930570006310b51003c517006310b50a1305600aa38fa40003c57400e30e05f69305300063e4a5081305e5ff372608001306c6bf93064605170700001307870783c5840063460502034807009375f800b385b40083c595001378080fe31c05e6b385054163d4050093050000939545001308e00f6374b800930508002300b60003c85700630808000348070013184800230006f91306160013071700e312d6fa37150800930550002303b5bc6fe08eba505152535455565758595a5b5c5d5e5f404142434445464748494a4b4c4e4f3032333435363738393a3b3c3d3e3f2022232425262728292a2b2c2d2f1112131415161718191a1b1d1e1f000103060a0b0c0d0e0f03c5170093051001e31cb5d0372508001305c5bf2300050037150800130535ba930580022300b5006ff09fcf9302100163185700b72208009382c2bf2380020083220100130101016fe0dea7eb01157a"]];
+const expectedBase = '5757c625adf427a4932a9fb9e8e7be0e5a4a88311e4484278d771c5c1b29cf0a';
+const expectedOutput = '084ba157ca62008f8ca95dd54e42af3af11835f4215a7d4130fb402920572a78';
+const outputName = 'Meow-Q101-CS836B-V0109-RGB-0.4.4-EXPERIMENTAL.bin';
+function crc32(data) {
+  let crc=0xffffffff;
+  for (const n of data) {
+    crc^=n;
+    for (let j=0;j<8;j++) crc=(crc>>>1)^((crc&1)?0xedb88320:0);
+  }
+  return crc>>>0;
+}
+async function verify(bytes, size, expected, crc) {
+  if (bytes.length!==size) return false;
+  const data=new DataView(bytes.buffer, bytes.byteOffset, size);
+  if (data.getUint32(24,true)!==size || data.getUint32(size-4,true)!==crc ||
+      crc32(bytes.subarray(0,size-4))!==crc) return false;
+  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+  return Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('')===expected;
+}
+async function build(input) {
+  if (!await verify(input,129732,expectedBase,0xf2979115)) return null;
+  const bytes=new Uint8Array(131060);
+  bytes.set(input);
+  for (const [offset,hex] of delta) {
+    if (!Number.isInteger(offset)||offset<0||offset+hex.length/2>bytes.length||!/^([a-f0-9]{2})+$/.test(hex)) throw Error();
+    bytes.set(Uint8Array.from(hex.match(/../g),v=>parseInt(v,16)),offset);
+  }
+  if (!await verify(bytes,131060,expectedOutput,0x7a1501eb)) throw Error();
+  return bytes;
+}
+const pick=document.getElementById('file'), save=document.getElementById('save'), message=document.getElementById('message');
+let previous='', generation=0;
+function clear() {
+  if (previous) URL.revokeObjectURL(previous);
+  previous=''; save.hidden=true; save.removeAttribute('href'); save.removeAttribute('download');
+}
+pick.onchange=async function() {
+  clear();
+  const id=++generation, file=pick.files[0];
+  message.className=''; message.textContent='';
+  if (!file) return;
+  try {
+    if (!window.crypto?.subtle) throw Error();
+    const result=file.size===129732 ? await build(new Uint8Array(await file.arrayBuffer())) : null;
+    if (id!==generation) return;
+    if (!result) {
+      message.className='error'; message.textContent='基础文件不匹配，请选择第 1 步下载的原始 v3.1.0 BIN。'; return;
+    }
+    previous=URL.createObjectURL(new Blob([result],{type:'application/octet-stream'}));
+    save.download=outputName; save.href=previous; save.hidden=false;
+    message.textContent='已通过 SHA-256 校验 · 131060 字节 · CRC 7A1501EB';
+  } catch {
+    if (id!==generation) return;
+    clear(); message.className='error'; message.textContent='校验失败，未生成固件。请用新版 Chrome 或 Edge 打开原始 HTML 重试。';
+  }
+};
+</script>
+</html>

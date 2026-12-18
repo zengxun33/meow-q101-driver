@@ -1,0 +1,34 @@
+name: Publish optional Q101 firmware patch
+on:
+  push:
+    tags: ['firmware-v0.4.4']
+permissions:
+  contents: write
+jobs:
+  publish-patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify attachments and reconstruct the tested image in memory
+        working-directory: firmware-patches/0.4.4
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum --strict -c SHA256SUMS.txt
+          curl --proto '=https' --proto-redir '=https' -fsSL --max-time 90 --retry 2 'https://github.com/xiaoliu-heng/q101-mq80-battery-bar/releases/download/v3.1.0/MQ80-CS836B-V0109-20241220-BatteryBar-SideHID-v3.1.0-USB-RF-EXPERIMENTAL.bin' -o "$RUNNER_TEMP/base310.bin"
+          python3 verify.py "$RUNNER_TEMP/base310.bin"
+      - name: Publish the opt-in patch without changing the desktop update feed
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Meow Q101 RGB v0.4.4 · 可选实验固件
+          prerelease: true
+          make_latest: 'false'
+          generate_release_notes: false
+          fail_on_unmatched_files: true
+          body_path: firmware-patches/0.4.4/RELEASE.md
+          files: |
+            firmware-patches/0.4.4/Meow-Q101-RGB-v0.4.4.html
+            firmware-patches/0.4.4/FLASH-v0.4.4.md
+            firmware-patches/0.4.4/SHA256SUMS.txt
