@@ -1,20 +1,15 @@
-## Meow Studio Q101 驱动 v1.5.0
+## Meow Studio Q101 驱动 v1.5.1
 
-这次更新增加了两种随电脑声音变化的灯效，也把 Windows 桌面程序纳入了更新流程。**升级驱动不会刷写键盘固件。**
+新增键盘固件自动检测。点击左上角「更新」，在已有窗口右下角查看兼容性说明。检测到已知旧版本时显示「固件可选升级」。休眠、断开或版本未知时不会推荐刷写。
 
-### 如何升级
+**本次只更新驱动。** [v0.4.4 实验固件](https://github.com/zengxun33/meow-q101-driver/releases/tag/firmware-v0.4.4)与[手动刷写教程](https://github.com/zengxun33/meow-q101-driver/blob/firmware-v0.4.4/firmware-patches/0.4.4/FLASH-v0.4.4.md)单独提供。驱动不会下载或刷写键盘固件。未刷机或无法确认硬件的 Q101 用户，请先阅读[兼容性说明](https://github.com/zengxun33/meow-q101-driver/blob/v1.5.1/docs/FIRMWARE.md)。
 
-- **已安装 v1.4.6 至 v1.4.8**　默认配置下，收到界面更新后按 F5 或重新打开窗口，点击左上角「升级」。下载并运行一次 `Meow-Q101-Upgrade.exe`，核对原驱动目录，按提示从托盘彻底退出旧程序。即使旧界面已经显示 v1.5.0，仍需完成这一步才能使用新版桌面功能。
-- **已安装 v1.4.5 或关闭了自动检查**　从本页下载同一个升级助手，或使用完整便携包。若旧程序已退出，助手会请你选择原目录内的 `STARBUFF_Q101_Driver.exe`。
-- **首次使用**　下载 `meow-q101-driver-v1.5.0-win-x64.zip`，完整解压到可写目录后运行 `STARBUFF_Q101_Driver.exe`。
-- **独立网页版**　下载 `STARBUFF_Q101_WebDriver.html`。网页可单独使用，系统音频灯效需要 Windows 桌面程序。
+### 安装与升级
 
-安装后，后续桌面更新可以在驱动中确认并重启。升级助手保留个人配置、快捷方式和原有更新设置，备份位于原目录的 `Meow-backup`。手动下载时请对照本页的 `SHA256SUMS.txt` 核验文件。
+- **已有 v1.5.0 桌面程序**　点击「更新」→「更新并重启」，在 Windows 窗口中确认。可以继续保留当前固件。
+- **已有 v1.4.6 至 v1.4.8**　默认配置下，收到新版界面后按 F5 或重开窗口，点击「升级」。下载并运行一次 `Meow-Q101-Upgrade.exe`，核对目录后按提示退出旧托盘程序。页面已更新、桌面程序仍旧时也需要这一步。
+- **v1.4.5 或关闭自动检查**　手动下载升级助手或完整便携包。
+- **首次使用**　下载 `meow-q101-driver-v1.5.1-win-x64.zip`，完整解压到可写目录后运行 `STARBUFF_Q101_Driver.exe`。新用户无需升级助手。
+- **独立网页版**　下载 `STARBUFF_Q101_WebDriver.html`。音频灯效依赖 Windows 桌面程序。
 
-### 灯效与兼容性
-
-- 新增「音乐律动」和「音频频谱」。选择音频灯效后在本机分析系统播放声音，无需麦克风。切换到普通灯效即可停止。
-- 主键灯效增加「炫彩」和「纯白」选项，优化选色与预览。
-- 实体分区律动、独立峰值点、蛇形穿梭的运动方式等取决于键盘固件。现有 3.1.0 侧灯固件只支持整板随音频明暗变化。仅升级驱动不能改变键盘固件内置的动画。
-
-本次只发布驱动，未附带任何固件或刷机工具。[升级与恢复说明](https://github.com/zengxun33/meow-q101-driver/blob/v1.5.0/docs/UPDATING.md) · [可选固件说明](https://github.com/zengxun33/meow-q101-driver/blob/v1.5.0/docs/FIRMWARE.md)
+更新保留个人设置和快捷方式。请对照同页 SHA256SUMS.txt 校验下载文件。[更新与恢复说明](https://github.com/zengxun33/meow-q101-driver/blob/v1.5.1/docs/UPDATING.md)

@@ -104,6 +104,8 @@ namespace StarbuffQ101Driver
         public volatile int ViaVersion = 0;
         public volatile bool SideSupported = false;
         public string SideVersion = "";
+        // Separate from the sticky side-light state. Only a fresh INFO may suggest an update.
+        private int sideBuild = -1;
         public volatile bool SideNativeEffects = false;
         public volatile int BatteryPercent = -1;
         public string ConnectionMode = "usb"; // usb | rf | ble
@@ -396,6 +398,7 @@ namespace StarbuffQ101Driver
             if (consecutiveTimeouts >= 2)
             {
                 LinkAwake = false;
+                sideBuild = -1;
             }
             return null;
         }
@@ -410,6 +413,7 @@ namespace StarbuffQ101Driver
             ForgetMusicDevice();
             bool wasConnected = Connected;
             Connected = false;
+            sideBuild = -1;
             LinkAwake = false;
             sideLeaseConfirmed = false;
             connectedPath = null;
@@ -477,6 +481,7 @@ namespace StarbuffQ101Driver
                 connectedPid = pid;
                 ConnectionMode = (pid == 0x5088) ? "rf" : "usb";
                 consecutiveTimeouts = 0;
+                sideBuild = -1;
                 Connected = true;
 
                 Log("Opened HID device pid=0x" + pid.ToString("X4") + " (" + ConnectionMode + ")");
@@ -545,6 +550,7 @@ namespace StarbuffQ101Driver
         // Returns: 1 = Valid v3.x INFO received; 0 = RF/USB timeout (asleep — keep SideSupported sticky!); -1 = Confirmed unsupported stock firmware
         private int ProbeSideInfoLocked()
         {
+            sideBuild = -1;
             byte[] req = BuildSidePkt(0); // INFO
             byte[] rep = ExchangeLocked(req, 700, 2);
             if (rep == null)
@@ -569,6 +575,7 @@ namespace StarbuffQ101Driver
                 ConnectionMode = rep[10] == 0 ? "ble" : rep[10] == 1 ? "rf" : "usb";
                 bool hasMeta = (rep[23] == 0x46 && rep[24] == 0x56 && rep[25] == 0x01);
                 SideVersion = hasMeta ? (rep[26] + "." + rep[27] + "." + rep[28]) : "3.0-exp";
+                sideBuild = hasMeta ? (rep[30] | (rep[31] << 8)) : -1;
                 byte flags = hasMeta ? rep[29] : (byte)0;
                 SideNativeEffects = hasMeta && ((flags & 16) != 0) && ((rep[22] & 16) != 0);
 
@@ -896,7 +903,7 @@ namespace StarbuffQ101Driver
             lock (ioLock)
             {
                 return string.Format(CultureInfo.InvariantCulture,
-                    "{{\"nativeDaemon\":true,\"mainAudio\":true,\"audioSettings\":{21},\"connected\":{0},\"linkAwake\":{1},\"sideLeaseConfirmed\":{2},\"viaVersion\":{3},\"sideSupported\":{4},\"sideVersion\":\"{5}\"," +
+                    "{{\"nativeDaemon\":true,\"mainAudio\":true,\"audioSettings\":{21},\"sideBuild\":{22},\"connected\":{0},\"linkAwake\":{1},\"sideLeaseConfirmed\":{2},\"viaVersion\":{3},\"sideSupported\":{4},\"sideVersion\":\"{5}\"," +
                     "\"sideNativeEffects\":{6},\"batteryPercent\":{7},\"connection\":\"{8}\",\"sideActive\":{9}," +
                     "\"viaEffect\":{10},\"viaBrightness\":{11},\"viaSpeed\":{12},\"viaHue\":{13},\"viaSat\":{14}," +
                     "\"sideCfg\":{{\"mode\":\"{15}\",\"colorIdx\":{16},\"r\":{17},\"g\":{18},\"b\":{19},\"brightness\":{20}}}}}",
@@ -904,7 +911,8 @@ namespace StarbuffQ101Driver
                     ViaVersion, SideSupported ? "true" : "false", SideVersion ?? "",
                     SideNativeEffects ? "true" : "false", BatteryPercent, ConnectionMode ?? "usb", SideActive ? "true" : "false",
                     ViaEffect, ViaBrightness, ViaSpeedVal, ViaHue, ViaSat,
-                    SideCfg.Mode, SideCfg.ColorIdx, SideCfg.R, SideCfg.G, SideCfg.B, SideCfg.Brightness, MusicState());
+                    SideCfg.Mode, SideCfg.ColorIdx, SideCfg.R, SideCfg.G, SideCfg.B, SideCfg.Brightness, MusicState(),
+                    Connected && LinkAwake && SideSupported ? sideBuild : -1);
             }
         }
 

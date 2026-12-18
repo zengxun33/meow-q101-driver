@@ -15,9 +15,9 @@ const manifest=JSON.parse(fs.readFileSync(path.join(base,'dist','version.json'),
   p.setDefaultTimeout(12000);
   const old=['legacy','tamper'].includes(profile);
   const info={version:manifest.version,host:'STARBUFF_Q101_Driver.exe',nativeHid:true,hasRemoteUrl:profile!=='offline'};
-  if(!old) Object.assign(info,{desktopVersion:manifest.version,desktopUpdate:profile==='pending'?'1.5.1':'',updating:false});
+  if(!old) Object.assign(info,{desktopVersion:manifest.version,desktopUpdate:profile==='pending'?'1.5.2':'',updating:false});
   const requests=[],errors=[];
-  let docCount=0;
+  let docCount=0, hid={};
   p.on('pageerror',err=>errors.push(err.message));
   await p.addInitScript(()=>{delete Navigator.prototype.hid;});
   await p.route('**/*',async r=>{
@@ -26,14 +26,14 @@ const manifest=JSON.parse(fs.readFileSync(path.join(base,'dist','version.json'),
     if(u.pathname==='/'){docCount++;return r.fulfill({path:pageFile,contentType:'text/html; charset=utf-8'});}
     if(u.pathname==='/api/version')return r.fulfill({json:profile==='web'?{}:info});
     if(u.pathname==='/version.json')return r.fulfill({json:profile==='tamper'?{...manifest,upgradeUrl:'https://example.invalid/x.exe'}:manifest});
-    if(u.pathname==='/api/hid/state')return r.fulfill({json:{nativeDaemon:true,mainAudio:!old,connected:false,linkAwake:false,sideCfg:{mode:'release'}}});
+    if(u.pathname==='/api/hid/state')return hid===null?r.fulfill({status:503}):r.fulfill({json:{nativeDaemon:true,mainAudio:!old,connected:false,linkAwake:false,sideCfg:{mode:'release'},...hid}});
     if(u.pathname==='/api/check-update'||u.pathname==='/api/desktop-update'){
       requests.push([u.pathname,q.method(),q.headers()['x-meow-update'],q.headers().origin]);
       if(profile==='error')return r.fulfill({json:{ok:false}});
       if(profile==='current')return r.fulfill({json:{ok:true,updated:false}});
-      info.desktopUpdate='1.5.1';
+      info.desktopUpdate='1.5.2';
       if(u.pathname==='/api/desktop-update')info.updating=true;
-      return r.fulfill({json:{ok:true,version:'1.5.1',desktop:true}});
+      return r.fulfill({json:{ok:true,version:'1.5.2',desktop:true}});
     }
     return r.fulfill({json:{}});
   });
@@ -70,6 +70,42 @@ const manifest=JSON.parse(fs.readFileSync(path.join(base,'dist','version.json'),
   assert.equal(await fw.count(),1);
   assert.ok((await fw.getAttribute('href')).startsWith('https://github.com/zengxun33/meow-q101-driver/'));
   if(old&&process.env.PREVIEW_DIR)await dlg.screenshot({path:path.join(process.env.PREVIEW_DIR,profile+'.png')});
+  if(profile==='current'){
+    const entry=dlg.locator('#updFirmware');
+    const requestCount=requests.length;
+    const baseInfo={connected:true,linkAwake:true,viaVersion:11,sideSupported:true,sideVersion:'3.1.0',sideBuild:3,connection:'usb'};
+    const cases=[
+      [{},'固件可选升级'],
+      [{linkAwake:false,connection:'rf'},'固件说明'],
+      [{connection:'rf'},'固件可选升级'],
+      [{connected:false},'固件说明'],
+      [{sideSupported:false},'固件兼容性'],
+      [{sideVersion:'3.1.104',sideBuild:0x4d04},'固件可选升级'],
+      [{sideVersion:'3.1.105',sideBuild:0x4d05},'Meow RGB 已识别'],
+      [{sideVersion:'3.1.105',sideBuild:3},'固件说明'],
+      [{sideBuild:undefined},'固件说明'],
+      [{sideBuild:44},'固件说明'],
+      [{sideVersion:'3.1.106',sideBuild:0x4d06},'固件说明'],
+      [{viaVersion:0},'固件说明'],
+      [{connection:'ble'},'固件说明'],
+      [{},'固件可选升级'],
+      [null,'固件说明']
+    ];
+    for (const [fields,label] of cases){
+      hid=fields===null ? null : {...baseInfo,...fields};
+      const response=p.waitForResponse(r=>r.url().includes('/api/hid/state?refresh=1'));
+      await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+      await (await response).finished();
+      await p.waitForFunction(text=>document.querySelector('#updFirmware').textContent===text+' ↗',label);
+      assert.equal(await entry.getAttribute('href'),'https://github.com/zengxun33/meow-q101-driver/'+
+        (label==='固件可选升级'?'releases/tag/firmware-v0.4.4':'blob/main/docs/FIRMWARE.md'));
+      assert.equal(await entry.getAttribute('data-offer')!==null,label==='固件可选升级');
+      if (process.env.PREVIEW_DIR&&fields&&Object.keys(fields).length===0)
+        await dlg.screenshot({path:path.join(process.env.PREVIEW_DIR,'firmware.png')});
+    }
+    assert.equal(requests.length,requestCount);
+    console.log('PASS firmware status, sleep, stale metadata, missing/unknown versions, no update writes');
+  }
   await p.keyboard.press('Escape');
   assert.equal(await dlg.isVisible(),false);
   if(profile==='legacy'){

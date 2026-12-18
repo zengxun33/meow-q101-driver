@@ -2847,6 +2847,7 @@
   #driverUpdate footer { display: flex; justify-content: space-between; margin-top: 17px; padding-top: 15px;
     border-top: 1px solid var(--border-subtle); font-size: 12px; }
   #driverUpdate footer a { color: var(--text-muted); }
+  #updFirmware[data-offer] { color: #96caff; }
   #driverUpdate footer a:hover, #driverUpdate .dismiss:hover { color: white; }
   #driverUpdate a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 </style>
@@ -2861,7 +2862,7 @@
     <a class="primary" id="updDownload" hidden target="_blank" rel="noopener noreferrer"></a>
     <footer>
       <a href="https://github.com/zengxun33/meow-q101-driver/releases/latest" target="_blank" rel="noopener noreferrer">手动下载</a>
-      <a href="https://github.com/zengxun33/meow-q101-driver/blob/main/docs/FIRMWARE.md" target="_blank" rel="noopener noreferrer">键盘固件（可选） ↗</a>
+      <a id="updFirmware" href="https://github.com/zengxun33/meow-q101-driver/blob/main/docs/FIRMWARE.md" target="_blank" rel="noopener noreferrer">固件说明 ↗</a>
     </footer>
   </dialog>
 
@@ -6359,6 +6360,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
   const SIDE_HW = {
     supported: false,
     version: null,
+    build: -1,
     nativeEffects: false,
     batteryPercent: null,
     connection: null, // 'usb' | 'rf' | 'ble'
@@ -6513,10 +6515,15 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     const req = buildSidePacket(SIDE_CMD.INFO);
     const rep = await sendViaPacket(req);
     const info = decodeSideReply(req, rep);
+    if (!info) {
+      SIDE_HW.build = -1;
+      updateFirmwareLink();
+    }
     if (info) {
       const prevPct = SIDE_HW.batteryPercent;
       SIDE_HW.supported = true;
       SIDE_HW.version = info.version;
+      SIDE_HW.build = info.build;
       refreshMainBrightness();
       SIDE_HW.nativeEffects = info.nativeEffects;
       SIDE_HW.batteryPercent = info.batteryPercent;
@@ -6571,6 +6578,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
       usbControl: Boolean(rep[12] & 1),
       rfControl: Boolean(rep[12] & 2),
       version: ver,
+      build: hasMeta ? rep[30] | (rep[31] << 8) : -1,
       nativeEffects
     };
   }
@@ -6615,6 +6623,8 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     stopTelemetryPolling();
     SIDE_HW.supported = false;
     SIDE_HW.version = null;
+    SIDE_HW.build = -1;
+    updateFirmwareLink();
     refreshMainBrightness();
     SIDE_HW.nativeEffects = false;
     SIDE_HW.batteryPercent = null;
@@ -6630,6 +6640,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     if (info && (info.usbControl || info.rfControl)) {
       SIDE_HW.supported = true;
       SIDE_HW.version = info.version;
+      SIDE_HW.build = info.build;
       refreshMainBrightness();
       SIDE_HW.nativeEffects = info.nativeEffects;
       SIDE_HW.batteryPercent = info.batteryPercent;
@@ -6646,12 +6657,46 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     updateStatusHUD();
   }
 
+  // Several Meow builds share 3.1.105 / 0x4d05. INFO alone cannot identify an image CRC.
+  function updateFirmwareLink() {
+    const link = document.getElementById('updFirmware');
+    if (!link) return;
+    const project = 'https://github.com/zengxun33/meow-q101-driver/';
+    const awake = isHardwareConnected() && (!nativeDaemonMode || nativeLinkAwake);
+    const build = SIDE_HW.build;
+    let text = '固件说明';
+    let hint = '查看兼容范围和连接说明';
+    let available = false;
+    if (awake && viaProtocolVer === 11) {
+      const version = SIDE_HW.supported ? SIDE_HW.version : null;
+      const earlier = ['3.1.101','3.1.102','3.1.103','3.1.104'].indexOf(version);
+      const knownBase = version === '3.1.0' && build === 3;
+      const previousMeow = earlier >= 0 && build === 0x4d01 + earlier;
+      if ((knownBase || previousMeow) && ['usb','rf'].includes(getEffectiveConnection())) {
+        text = '固件可选升级';
+        hint = '检测到 ' + version + ' · 查看 v0.4.4 实验版，须另行核对硬件';
+        available = true;
+      } else if (version === '3.1.105' && build === 0x4d05) {
+        text = 'Meow RGB 已识别';
+        hint = '多个版本共用此标识，查看固件说明与 CRC 核对方法';
+      } else if (!version) {
+        text = '固件兼容性';
+        hint = '已识别 VIA，未确认侧灯扩展。请先核对型号和固件';
+      }
+    }
+    link.href = project + (available ? 'releases/tag/firmware-v0.4.4' : 'blob/main/docs/FIRMWARE.md');
+    link.title = hint;
+    link.toggleAttribute('data-offer', available);
+    link.textContent = text + ' ↗';
+  }
+
   function updateSideHwNote() {
+    updateFirmwareLink();
     const note = document.getElementById('sbHwNote');
     if (!note) return;
-    if (isHardwareConnected() && !SIDE_HW.supported) {
-      note.textContent = '原厂固件';
-      note.title = '当前为官方原厂固件，暂不支持独立侧灯 HID 控制（刷入 v3.1.0 后解锁）';
+    if (isHardwareConnected() && (!nativeDaemonMode || nativeLinkAwake) && viaProtocolVer === 11 && !SIDE_HW.supported) {
+      note.textContent = '未检测到扩展';
+      note.title = '可在「更新」中查看固件兼容性';
       note.classList.add('visible');
     } else {
       note.textContent = '';
@@ -6821,6 +6866,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     SIDE_HW.supported = Boolean(st.sideSupported);
     const previousVersion = SIDE_HW.version;
     SIDE_HW.version = st.sideVersion || null;
+    SIDE_HW.build = Number.isInteger(st.sideBuild) ? st.sideBuild : -1;
     if ((wasConnected && !nativeConnected) || previousVersion !== SIDE_HW.version) resetInteraction();
     if (previousVersion !== SIDE_HW.version) refreshMainBrightness();
     SIDE_HW.nativeEffects = Boolean(st.sideNativeEffects);
@@ -6903,13 +6949,17 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
   async function pollNativeDaemonState(forceRefresh = false, hydrateAll = false) {
     try {
       const r = await fetch('/api/hid/state' + (forceRefresh ? '?refresh=1' : ''), { cache: 'no-store' });
-      if (!r.ok) return false;
+      if (!r.ok) throw Error("unavailable");
       const st = await r.json();
       if (st && st.nativeDaemon) {
         applyNativeDaemonState(st, hydrateAll);
         return true;
       }
     } catch (_) {}
+    if (nativeDaemonMode) {
+      SIDE_HW.build = -1;
+      updateFirmwareLink();
+    }
     return false;
   }
 
@@ -8072,6 +8122,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
       view('发现新版 v' + pending, '重启后保留个人设置，键盘固件不变。', '更新并重启');
     }
     async function openPanel() {
+      updateFirmwareLink();
       if (!dialog.open) dialog.showModal();
       if (!info) {
         view('下载驱动', '使用便携版可以接收后续更新。', '查看最新版本', releases+'latest');
