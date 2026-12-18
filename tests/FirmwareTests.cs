@@ -23,10 +23,53 @@ class FirmwareTests
         catch (TargetInvocationException err) { if (err.InnerException is InvalidDataException) return; throw; }
         throw new Exception("Bad input accepted.");
     }
+    static void Detection(Assembly exe)
+    {
+        var probe=exe.GetType("StarbuffQ101Driver.FirmwareProbe",true);
+        var query=(byte[])probe.GetMethod("VersionRequest",Flags).Invoke(null,null);
+        Check(query.Length==64 && query[0]==5 && query[1]==1);
+        for (int i=2; i<64; ++i) Check(query[i]==(i>=4 && i<=32 ? 255 : 0));
+        var report=new byte[64];
+        report[0]=5; report[1]=1; report[2]=8;
+        Action<uint,string,int,bool,string> expect=(crc,side,build,stock,status)=>{
+            BitConverter.GetBytes(crc).CopyTo(report,8);
+            var result=probe.GetMethod("Decode",Flags).Invoke(null,new object[]{report,side,build,stock});
+            var type=result.GetType();
+            Check((string)type.GetField("status").GetValue(result)==status);
+            var gate=type.GetMethod("CanGenerate",BindingFlags.Instance|BindingFlags.NonPublic);
+            Check((bool)gate.Invoke(result,new object[]{crc.ToString("X8")})==(status=="eligible"));
+            Check(!(bool)gate.Invoke(result,new object[]{"00000000"}));
+        };
+        expect(0xb00c451e,"",-1,true,"eligible");
+        expect(0xf2979115,"3.1.0",3,false,"eligible");
+        expect(0xbc74cd58,"3.1.105",0x4d05,false,"eligible");
+        expect(0x7a1501eb,"3.1.105",0x4d05,false,"current");
+        expect(0x7a1501ea,"3.1.105",0x4d05,false,"unknown");
+        expect(0,"",-1,true,"unknown");
+        expect(0xb00c451e,"",-1,false,"unknown");
+        expect(0xb00c451e,"3.1.0",3,true,"unknown");
+        expect(0xf2979115,"3.1.0",4,false,"unknown");
+        expect(0xbc74cd58,"3.1.0",3,false,"unknown");
+        for (int i=0; i<8; ++i)
+        {
+            report[i]^=1;
+            expect(0xf2979115,"3.1.0",3,false,"unknown");
+            report[i]^=1;
+        }
+        report=new byte[12];
+        expect(0xf2979115,"3.1.0",3,false,"unknown");
+        var daemon=exe.GetType("StarbuffQ101Driver.NativeHidDaemon",true);
+        object instance=Activator.CreateInstance(daemon,new object[]{Path.GetTempPath()});
+        var check=daemon.GetMethod("CheckFirmware",BindingFlags.Instance|BindingFlags.NonPublic);
+        var offline=check.Invoke(instance,new object[]{new string('f',32)});
+        Check((string)offline.GetType().GetField("status").GetValue(offline)=="unknown");
+        Console.WriteLine("PASS fixed version request, CRC/INFO agreement, current/unknown/invalid denied");
+    }
     static void Main(string[] args)
     {
         ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
         var exe = Assembly.Load(File.ReadAllBytes(Path.Combine(args[0],"STARBUFF_Q101_Driver.exe")));
+        Detection(exe);
         var fw = exe.GetType("StarbuffQ101Driver.Firmware044",true);
         var core = exe.GetType("StarbuffQ101Driver.UpdateCore",true);
         string url = (string)fw.GetField("Source",Flags).GetRawConstantValue();

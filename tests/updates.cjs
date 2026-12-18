@@ -15,9 +15,12 @@ const manifest=JSON.parse(fs.readFileSync(path.join(base,'dist','version.json'),
   p.setDefaultTimeout(12000);
   const old=['legacy','tamper'].includes(profile);
   const info={version:manifest.version,host:'STARBUFF_Q101_Driver.exe',nativeHid:true,hasRemoteUrl:profile!=='offline'};
-  if(!old) Object.assign(info,{desktopVersion:manifest.version,desktopUpdate:profile==='pending'?'1.5.4':'',updating:false});
+  if(!old) Object.assign(info,{desktopVersion:manifest.version,desktopUpdate:profile==='pending'?'1.5.5':'',updating:false});
   const requests=[],errors=[];
-  if (profile==='current') info.firmwareGenerator='0.4.4';
+  if (profile==='modern') info.firmwareGenerator='0.4.4';
+  if (profile==='current') Object.assign(info,{firmwareCheck:1,firmwareTarget:'0.4.4'});
+  const probes=[];
+  let answer=null;
   const fwRequests=[];
   let docCount=0, hid={}, fwStatus=502;
   p.on('pageerror',err=>errors.push(err.message));
@@ -29,7 +32,20 @@ const manifest=JSON.parse(fs.readFileSync(path.join(base,'dist','version.json'),
     if(u.pathname==='/api/version')return r.fulfill({json:profile==='web'?{}:info});
     if(u.pathname==='/version.json')return r.fulfill({json:profile==='tamper'?{...manifest,upgradeUrl:'https://example.invalid/x.exe'}:manifest});
     if(u.pathname==='/api/hid/state')return hid===null?r.fulfill({status:503}):r.fulfill({json:{nativeDaemon:true,mainAudio:!old,connected:false,linkAwake:false,sideCfg:{mode:'release'},...hid}});
+    if(u.pathname==='/api/firmware/check'){
+      const result=answer;
+      probes.push([q.method(),q.headers()['x-meow-firmware'],q.headers()['x-meow-session'],q.postData()]);
+      if(result?.slow) await new Promise(f=>setTimeout(f,350));
+      return (result?r.fulfill({json:result}):r.fulfill({status:503})).catch(()=>{});
+    }
     if(u.pathname==='/api/firmware/prepare'){
+      if(q.headers()['x-meow-file-only']==='1'){
+        assert.equal(q.headers()['x-meow-image'],undefined);
+        assert.equal(q.headers()['x-meow-session'],undefined);
+      }else{
+        assert.equal(q.headers()['x-meow-image'],'F2979115');
+        assert.equal(q.headers()['x-meow-session'],hid.firmwareSession);
+      }
       fwRequests.push([q.method(),q.headers()['x-meow-firmware'],q.headers().origin,q.postData()]);
       const code=fwStatus;
       if(code===0)await new Promise(resolve=>setTimeout(resolve,300));
@@ -41,9 +57,9 @@ const manifest=JSON.parse(fs.readFileSync(path.join(base,'dist','version.json'),
       requests.push([u.pathname,q.method(),q.headers()['x-meow-update'],q.headers().origin]);
       if(profile==='error')return r.fulfill({json:{ok:false}});
       if(profile==='current')return r.fulfill({json:{ok:true,updated:false}});
-      info.desktopUpdate='1.5.4';
+      info.desktopUpdate='1.5.5';
       if(u.pathname==='/api/desktop-update')info.updating=true;
-      return r.fulfill({json:{ok:true,version:'1.5.4',desktop:true}});
+      return r.fulfill({json:{ok:true,version:'1.5.5',desktop:true}});
     }
     return r.fulfill({json:{}});
   });
@@ -82,6 +98,17 @@ const manifest=JSON.parse(fs.readFileSync(path.join(base,'dist','version.json'),
   assert.equal(await details.getAttribute('href'),'https://github.com/zengxun33/meow-q101-driver/blob/main/docs/FIRMWARE.md');
   assert.ok(await guideButton.isVisible());
   assert.ok(await guide.isHidden());
+  if(profile==='modern'){
+    hid={connected:true,linkAwake:true,connection:'usb',viaVersion:11,sideSupported:true,sideVersion:'3.1.0',sideBuild:3,
+      usbKeyboardId:'VID_320F&PID_5055&REV_0109',firmwareSession:'1'.repeat(32)};
+    const state=p.waitForResponse(r=>r.url().includes('/api/hid/state?refresh=1'));
+    await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+    await (await state).finished();
+    await guideButton.click();
+    assert.ok(await dlg.locator('#updFirmware').isHidden() && await dlg.locator('#generateBin').isHidden());
+    assert.equal(probes.length,0);
+    await dlg.locator('#backToUpdate').click();
+  }
   if(old&&process.env.PREVIEW_DIR)await dlg.screenshot({path:path.join(process.env.PREVIEW_DIR,profile+'.png')});
   if(profile==='current'){
     const entry=dlg.locator('#updFirmware');
@@ -131,37 +158,81 @@ const manifest=JSON.parse(fs.readFileSync(path.join(base,'dist','version.json'),
     await guide.locator('#backToUpdate').click();
     assert.ok(await a.isVisible());assert.ok(await guide.isHidden());
     assert.equal(await guide.locator('#guideReport').inputValue(),'');
-    const cases=[
-      [{},'固件可选升级'],
-      [{linkAwake:false,connection:'rf'},''],
-      [{connection:'rf'},'固件可选升级'],
-      [{connected:false},''],
-      [{sideSupported:false},''],
-      [{sideVersion:'3.1.104',sideBuild:0x4d04},'固件可选升级'],
-      [{sideVersion:'3.1.105',sideBuild:0x4d05},'Meow RGB 已识别'],
-      [{sideVersion:'3.1.105',sideBuild:3},''],
-      [{sideBuild:undefined},''],
-      [{sideBuild:44},''],
-      [{sideVersion:'3.1.106',sideBuild:0x4d06},''],
-      [{viaVersion:0},''],
-      [{connection:'ble'},''],
-      [{},'固件可选升级'],
-      [null,'']
-    ];
-    for (const [fields,label] of cases){
-      await update(fields);
-      await p.waitForFunction(text=>{
-        const entry=document.querySelector('#updFirmware');
-        return text ? !entry.hidden&&entry.textContent===text+' ›' : entry.hidden;
-      },label);
-      assert.equal(await guideButton.isVisible(),!label);
-      assert.equal(await entry.getAttribute('href'),'https://github.com/zengxun33/meow-q101-driver/'+
-        (label==='固件可选升级'?'releases/tag/firmware-v0.4.4':'blob/main/docs/FIRMWARE.md'));
-      assert.equal(await entry.getAttribute('data-offer')!==null,label==='固件可选升级');
-    }
     const generate=dlg.locator('#generateBin'), save=dlg.locator('#saveBin');
+    const cases=[{}, {linkAwake:false}, {connection:'rf'}, {connection:'ble'}, {connected:false},
+      {viaVersion:0}, {usbKeyboardId:usb}, {sideVersion:'3.1.105',sideBuild:0x4d05}, null];
+    for (const fields of cases){
+      await update(fields);
+      assert.ok(await entry.isHidden() && await generate.isHidden());
+    }
+    assert.equal(probes.length,0);
+    let seq=1;
+    const candidate=()=>({usbKeyboardId:'VID_320F&PID_5055&REV_0109',firmwareSession:(seq++).toString(16).padStart(32,'0')});
+    const known={status:'eligible',image:'SideHID v3.1.0',version:'00000000',crc:'F2979115'};
+    const now={status:'current',image:'Meow RGB v0.4.4',version:'00000000',crc:'7A1501EB'};
+    const unknown={status:'unknown',image:'',version:'00000000',crc:'12340002',serialNumber:'private'};
+    const done=()=>p.waitForFunction(()=>!document.querySelector('#openFirmwareGuide').textContent.includes('正在检测'));
+    async function connect(reply,fields={}){
+      answer=reply;
+      const oldCount=probes.length;
+      await update({...candidate(),...fields});
+      await done();
+      assert.equal(probes.length,oldCount+1);
+    }
+    for(const bad of [{},null,unknown,{...known,crc:'private'},{...now,status:'eligible'}]){
+      await connect(bad);
+      assert.ok(await entry.isHidden() && await generate.isHidden());
+    }
+    await connect(unknown,{sideSupported:false,sideBuild:-1,sideVersion:''});
     await guideButton.click();
-    await dlg.locator('#prepareFromGuide').click();
+    await p.evaluate(()=>window.prohibitCopy=false);
+    const manual=guide.locator('#prepareFromGuide');
+    await manual.click();
+    assert.match(await dlg.locator('#prepStatus').textContent(),/未确认/);
+    assert.equal(await generate.textContent(),'仅生成文件');
+    assert.equal(fwRequests.length,0);
+    if(process.env.PREVIEW_DIR)await dlg.screenshot({path:path.join(process.env.PREVIEW_DIR,'file-only.png')});
+    if(process.env.MEOW_TEST_IMAGE){
+      fwStatus=201;
+      const [copyFile]=await Promise.all([p.waitForEvent('download'),generate.click()]);
+      assert.ok(fs.readFileSync(await copyFile.path()).equals(fs.readFileSync(process.env.MEOW_TEST_IMAGE)));
+      assert.ok(await dlg.locator('#completedGuide').isHidden());
+      assert.equal(fwRequests.length,1);fwRequests.length=0;
+    }
+    await dlg.locator('#backFromPrep').click();
+    if(process.env.PREVIEW_DIR)await dlg.screenshot({path:path.join(process.env.PREVIEW_DIR,'unverified.png')});
+    const diagnostic=await copy();
+    assert.match(diagnostic,/CRC 12340002/);
+    assert.ok(!diagnostic.includes(hid.firmwareSession));
+    if(process.env.PREVIEW_DIR)await dlg.screenshot({path:path.join(process.env.PREVIEW_DIR,'unknown.png')});
+    await dlg.locator('#backToUpdate').click();
+    await connect(now,{sideVersion:'3.1.105',sideBuild:0x4d05});
+    assert.ok(await entry.isHidden());
+    assert.match(await guideButton.textContent(),/已是当前版本/);
+    await guideButton.click();
+    if(process.env.PREVIEW_DIR)await dlg.screenshot({path:path.join(process.env.PREVIEW_DIR,'already.png')});
+    await manual.click();
+    assert.match(await dlg.locator('#prepStatus').textContent(),/无需重刷/);
+    await dlg.locator('#backFromPrep').click();
+    assert.match(await copy(),/CRC 7A1501EB/);
+    assert.ok(await generate.isHidden());
+    if(process.env.PREVIEW_DIR)await dlg.screenshot({path:path.join(process.env.PREVIEW_DIR,'current-fw.png')});
+    await dlg.locator('#backToUpdate').click();
+    answer={...known,slow:true};
+    await update(candidate());
+    await update({connected:false});
+    await p.waitForTimeout(450);
+    assert.ok(await entry.isHidden());
+    await connect({status:'eligible',image:'MQ80 V0109',version:'00000000',crc:'B00C451E'},
+      {sideSupported:false,sideVersion:'',sideBuild:-1});
+    await entry.click();
+    await generate.waitFor();
+    assert.match(await dlg.locator('#prepBuild').textContent(),/MQ80 V0109/);
+    if(process.env.PREVIEW_DIR)await dlg.screenshot({path:path.join(process.env.PREVIEW_DIR,'baseline.png')});
+    await dlg.locator('#backFromPrep').click();
+    await connect(known);
+    await entry.click();
+    await generate.waitFor();
     assert.equal(fwRequests.length,0);
     assert.equal(await save.isHidden(),true);
     if(process.env.PREVIEW_DIR)await dlg.screenshot({path:path.join(process.env.PREVIEW_DIR,'before.png')});
@@ -173,8 +244,6 @@ const manifest=JSON.parse(fs.readFileSync(path.join(base,'dist','version.json'),
       assert.equal(await generate.isEnabled(),true);
     }
     await dlg.locator('#backFromPrep').click();
-    await dlg.locator('#backToUpdate').click();
-    await update({});
     await entry.click();
     await generate.waitFor();
     assert.equal(fwRequests.length,4);
@@ -184,30 +253,49 @@ const manifest=JSON.parse(fs.readFileSync(path.join(base,'dist','version.json'),
     await generate.evaluate(b=>b.click());
     await dlg.locator('#backFromPrep').click();
     assert.ok(await a.isVisible());
-    await update({sideVersion:'3.1.105',sideBuild:0x4d05});
-    await entry.click();
-    assert.match(await dlg.locator('#prepStatus').textContent(),/Meow RGB/);
+    await connect(now,{sideVersion:'3.1.105',sideBuild:0x4d05});
+    assert.ok(await generate.isHidden());
     await p.waitForTimeout(400);
     assert.equal(fwRequests.length,5);
     assert.ok(await save.isHidden());
+    await connect(known);
+    await entry.click();
+    fwStatus=412;
+    await generate.click();
+    await guide.waitFor();
+    assert.ok(await generate.isHidden() && await save.isHidden());
+    await dlg.locator('#backToUpdate').click();
+    await connect(known);
+    await entry.click();
+    fwStatus=0;
+    await generate.click();
+    await update({connection:'rf'});
+    await guide.waitFor();
+    assert.ok(await generate.isHidden() && await save.isHidden());
+    await dlg.locator('#backToUpdate').click();
+    await connect(known);
+    await entry.click();
     if(process.env.MEOW_TEST_IMAGE){
       fwStatus=201;
       const [d]=await Promise.all([p.waitForEvent('download'),generate.click()]);
       assert.equal(d.suggestedFilename(),'Meow-Q101-CS836B-V0109-RGB-0.4.4-EXPERIMENTAL.bin');
       assert.ok(fs.readFileSync(await d.path()).equals(fs.readFileSync(process.env.MEOW_TEST_IMAGE)));
       assert.match(await dlg.locator('#prepBuild').textContent(),/7A1501EB/);
-      assert.equal(await dlg.locator('#completedGuide').getAttribute('href'),'https://github.com/zengxun33/meow-q101-driver/blob/v1.5.3/docs/FLASH.md');
+      assert.equal(await dlg.locator('#completedGuide').getAttribute('href'),'https://github.com/zengxun33/meow-q101-driver/blob/v1.5.4/docs/FLASH.md');
       assert.ok(await dlg.locator('#completedGuide').isVisible());
       const [again]=await Promise.all([p.waitForEvent('download'),save.click()]);
       assert.ok(fs.readFileSync(await again.path()).equals(fs.readFileSync(process.env.MEOW_TEST_IMAGE)));
-      assert.equal(fwRequests.length,6);
+      assert.equal(fwRequests.length,8);
       if(process.env.PREVIEW_DIR)await dlg.screenshot({path:path.join(process.env.PREVIEW_DIR,'done.png')});
     }
     for(const call of fwRequests)assert.deepEqual(call,['POST','1','http://127.0.0.1:59137',null]);
     await dlg.locator('#backFromPrep').click();
     assert.equal(await save.getAttribute('href'),null);
     assert.equal(requests.length,requestCount);
-    console.log('PASS firmware generation opt-in, unknown + known, integrity, close/cancel, retry and no duplicate requests');
+    for (const [method,header,session,body] of probes) {
+      assert.equal(method,'POST');assert.equal(header,'1');assert.match(session,/^[0-9a-f]{32}$/);assert.equal(body,null);
+    }
+    console.log('PASS firmware detection, stale responses, opt-in, integrity, hot unplug, retry and no duplicates');
 
     console.log('PASS firmware guide, copy allowlist, clipboard fallback, sleep, disconnect, firmware state, no update writes');
   }

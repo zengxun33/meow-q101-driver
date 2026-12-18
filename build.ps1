@@ -71,7 +71,7 @@ $delta = Join-Path $privateDir 'meow-rgb-044.delta'
     /r:System.Drawing.dll `
     /r:System.Web.Extensions.dll `
     ("/resource:" + $delta + ",meow-rgb-044.delta") `
-    $srcCs (Join-Path $Root "app\MainAudio.cs") (Join-Path $Root "app\Firmware044.cs") $core $versionCs
+    $srcCs (Join-Path $Root "app\MainAudio.cs") (Join-Path $Root "app\Firmware044.cs") (Join-Path $Root "app\FirmwareProbe.cs") $core $versionCs
 if ($LASTEXITCODE -ne 0) { throw "csc.exe failed with exit code $LASTEXITCODE" }
 
 Write-Host "Built $outExe ($([Math]::Round((Get-Item $outExe).Length / 1024, 1)) KB)" -ForegroundColor Green

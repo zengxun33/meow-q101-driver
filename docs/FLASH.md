@@ -1,6 +1,6 @@
 # Q101 主键灯效 v0.4.4 · 手动刷写
 
-本页适用于已经通过 Meow 桌面驱动生成 BIN 的用户。若使用独立网页版，请参阅[离线生成教程](https://github.com/zengxun33/meow-q101-driver/blob/firmware-v0.4.4/firmware-patches/0.4.4/FLASH-v0.4.4.md)。
+本页适用于已经通过 Meow 桌面驱动生成 BIN 的用户。**「仅生成文件」不会核验目标键盘。未确认兼容性时，请勿刷写。**若使用独立网页版，请参阅[离线生成教程](https://github.com/zengxun33/meow-q101-driver/blob/firmware-v0.4.4/firmware-patches/0.4.4/FLASH-v0.4.4.md)。
 
 ## 先确认是否需要刷写
 

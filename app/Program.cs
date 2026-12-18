@@ -60,6 +60,34 @@ namespace StarbuffQ101Driver
         [DllImport("kernel32.dll", SetLastError = true)] internal static extern unsafe bool WriteFile(SafeFileHandle handle, byte* buffer, int length, out int transferred, Overlapped* overlapped);
         [DllImport("kernel32.dll", SetLastError = true)] internal static extern unsafe bool GetOverlappedResult(SafeFileHandle handle, Overlapped* overlapped, out int transferred, bool wait);
         [DllImport("kernel32.dll", SetLastError = true)] internal static extern unsafe bool CancelIoEx(SafeFileHandle handle, Overlapped* overlapped);
+
+        internal static unsafe int Transfer(SafeFileHandle hidHandle, byte[] buffer, bool write, int timeoutMs)
+        {
+            if (hidHandle == null || hidHandle.IsInvalid || hidHandle.IsClosed) return -1;
+            using (ManualResetEvent evt = new ManualResetEvent(false))
+            {
+                Win32Hid.Overlapped ov = new Win32Hid.Overlapped { Event = evt.SafeWaitHandle.DangerousGetHandle() };
+                int n;
+                fixed (byte* p = buffer)
+                {
+                    bool ok = write
+                        ? Win32Hid.WriteFile(hidHandle, p, buffer.Length, out n, &ov)
+                        : Win32Hid.ReadFile(hidHandle, p, buffer.Length, out n, &ov);
+                    if (ok) return n;
+                    int err = Marshal.GetLastWin32Error();
+                    if (err != 997) return -1; // ERROR_IO_PENDING
+                    if (!evt.WaitOne(timeoutMs))
+                    {
+                        Win32Hid.CancelIoEx(hidHandle, &ov);
+                        int dummy;
+                        Win32Hid.GetOverlappedResult(hidHandle, &ov, out dummy, true);
+                        return 0; // timeout
+                    }
+                    if (!Win32Hid.GetOverlappedResult(hidHandle, &ov, out n, false)) return -1;
+                    return n;
+                }
+            }
+        }
     }
 
     internal sealed class SideBarConfig
@@ -172,6 +200,8 @@ namespace StarbuffQ101Driver
                 DateTime target = DateTime.UtcNow.AddSeconds(durationSeconds);
                 if (target > fastRecoveryUntilUtc) fastRecoveryUntilUtc = target;
                 sideLeaseConfirmed = false;
+                if (forceReopenHandle || (reason!=null && reason.StartsWith("WM_DEVICECHANGE",StringComparison.Ordinal)))
+                    firmwareSession = Guid.NewGuid().ToString("N");
                 if (forceReopenHandle) pendingReopen = true;
                 Log("TriggerFastRecovery: " + reason + " (forceReopen=" + forceReopenHandle + ", dur=" + durationSeconds + "s)");
                 wakeSignal.Set();
@@ -294,34 +324,6 @@ namespace StarbuffQ101Driver
             return false;
         }
 
-        private unsafe int TransferLocked(byte[] buffer, bool write, int timeoutMs)
-        {
-            if (hidHandle == null || hidHandle.IsInvalid || hidHandle.IsClosed) return -1;
-            using (ManualResetEvent evt = new ManualResetEvent(false))
-            {
-                Win32Hid.Overlapped ov = new Win32Hid.Overlapped { Event = evt.SafeWaitHandle.DangerousGetHandle() };
-                int n;
-                fixed (byte* p = buffer)
-                {
-                    bool ok = write
-                        ? Win32Hid.WriteFile(hidHandle, p, buffer.Length, out n, &ov)
-                        : Win32Hid.ReadFile(hidHandle, p, buffer.Length, out n, &ov);
-                    if (ok) return n;
-                    int err = Marshal.GetLastWin32Error();
-                    if (err != 997) return -1; // ERROR_IO_PENDING
-                    if (!evt.WaitOne(timeoutMs))
-                    {
-                        Win32Hid.CancelIoEx(hidHandle, &ov);
-                        int dummy;
-                        Win32Hid.GetOverlappedResult(hidHandle, &ov, out dummy, true);
-                        return 0; // timeout
-                    }
-                    if (!Win32Hid.GetOverlappedResult(hidHandle, &ov, out n, false)) return -1;
-                    return n;
-                }
-            }
-        }
-
         private bool MatchesReply(byte[] req, byte[] rep)
         {
             if (rep == null || rep.Length != 32) return false;
@@ -351,7 +353,7 @@ namespace StarbuffQ101Driver
             outBuf[0] = 0x00; // Unnumbered report ID 0
             Array.Copy(req32, 0, outBuf, 1, Math.Min(32, req32.Length));
 
-            int sent = TransferLocked(outBuf, true, 700);
+            int sent = Win32Hid.Transfer(hidHandle, outBuf, true, 700);
             if (sent != 33)
             {
                 CloseHandleLocked();
@@ -363,7 +365,7 @@ namespace StarbuffQ101Driver
             {
                 byte[] inBuf = new byte[33];
                 int rem = Math.Max(30, timeoutMs - (int)sw.ElapsedMilliseconds);
-                int got = TransferLocked(inBuf, false, rem);
+                int got = Win32Hid.Transfer(hidHandle, inBuf, false, rem);
                 if (got < 0)
                 {
                     CloseHandleLocked();
@@ -485,6 +487,7 @@ namespace StarbuffQ101Driver
                 try { Win32Hid.HidD_FlushQueue(h); } catch { }
                 hidHandle = h;
                 connectedPath = path;
+                firmwareSession = Guid.NewGuid().ToString("N");
                 connectedPid = pid;
                 usbKeyboardRevision = revision;
                 ViaVersion = 0; // Never carry a previous device's VIA response across handles.
@@ -560,6 +563,7 @@ namespace StarbuffQ101Driver
         private int ProbeSideInfoLocked()
         {
             sideBuild = -1;
+            firmwareStockReply = false;
             byte[] req = BuildSidePkt(0); // INFO
             byte[] rep = ExchangeLocked(req, 700, 2);
             if (rep == null)
@@ -607,6 +611,9 @@ namespace StarbuffQ101Driver
                 return 1;
             }
 
+            // Only a negative or echoed INFO response, never a timeout or sticky state.
+            firmwareStockReply = rep[0]==0xff || (rep[0]==0xfe && rep[1]==req[1] &&
+                rep[2]==req[2] && rep[3]==req[3] && rep[4]==req[4]);
             if (!everConfirmedSideSupported)
             {
                 SideSupported = false;
@@ -912,7 +919,7 @@ namespace StarbuffQ101Driver
             lock (ioLock)
             {
                 return string.Format(CultureInfo.InvariantCulture,
-                    "{{\"nativeDaemon\":true,\"mainAudio\":true,\"audioSettings\":{21},\"sideBuild\":{22},\"usbKeyboardId\":\"{23}\",\"connected\":{0},\"linkAwake\":{1},\"sideLeaseConfirmed\":{2},\"viaVersion\":{3},\"sideSupported\":{4},\"sideVersion\":\"{5}\"," +
+                    "{{\"nativeDaemon\":true,\"mainAudio\":true,\"audioSettings\":{21},\"sideBuild\":{22},\"usbKeyboardId\":\"{23}\",\"firmwareSession\":\"{24}\",\"connected\":{0},\"linkAwake\":{1},\"sideLeaseConfirmed\":{2},\"viaVersion\":{3},\"sideSupported\":{4},\"sideVersion\":\"{5}\"," +
                     "\"sideNativeEffects\":{6},\"batteryPercent\":{7},\"connection\":\"{8}\",\"sideActive\":{9}," +
                     "\"viaEffect\":{10},\"viaBrightness\":{11},\"viaSpeed\":{12},\"viaHue\":{13},\"viaSat\":{14}," +
                     "\"sideCfg\":{{\"mode\":\"{15}\",\"colorIdx\":{16},\"r\":{17},\"g\":{18},\"b\":{19},\"brightness\":{20}}}}}",
@@ -925,7 +932,7 @@ namespace StarbuffQ101Driver
                     // This is the matched USB keyboard descriptor, never the receiver, path or serial.
                     Connected && connectedPid == 0x5055
                         ? "VID_320F&PID_5055&REV_" + usbKeyboardRevision.ToString("X4", CultureInfo.InvariantCulture)
-                        : "");
+                        : "", ActiveFirmwareSession());
             }
         }
 
@@ -2423,7 +2430,7 @@ namespace StarbuffQ101Driver
                 ctx.Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
                 ctx.Response.Headers["Pragma"] = "no-cache";
                 // Only return verified bytes for an explicit local request. No client URL or file path.
-                if (rawPath == "/api/firmware/prepare")
+                if (rawPath == "/api/firmware/prepare" || rawPath == "/api/firmware/check")
                 {
                     var req = ctx.Request;
                     if (!UpdateCore.LocalRequest(req.HttpMethod, req.Url.Authority, req.Headers["Origin"],
@@ -2433,12 +2440,35 @@ namespace StarbuffQ101Driver
                         WriteBytes(ctx.Response,403,"text/plain",new byte[0]);
                         return;
                     }
+                    string session=req.Headers["X-Meow-Session"];
+                    string expected=req.Headers["X-Meow-Image"];
+                    var daemon=hidDaemon;
+                    // File-only is an explicit user action and makes no claim about any device.
+                    bool fileOnly=req.Headers["X-Meow-File-Only"]=="1" && session==null && expected==null;
+                    var detection=fileOnly || daemon==null ? new FirmwareProbe.Result() : daemon.CheckFirmware(session);
+                    if (rawPath == "/api/firmware/check")
+                    {
+                        string json=new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(detection);
+                        WriteBytes(ctx.Response,200,"application/json; charset=utf-8",Encoding.UTF8.GetBytes(json));
+                        return;
+                    }
+                    if (!fileOnly && !detection.CanGenerate(expected))
+                    {
+                        WriteBytes(ctx.Response,412,"text/plain",new byte[0]);
+                        return;
+                    }
                     byte[] image;
                     try { image = Firmware044.Prepare(); }
                     catch (WebException) { WriteBytes(ctx.Response,502,"text/plain",new byte[0]); return; }
                     catch (InvalidDataException) { WriteBytes(ctx.Response,422,"text/plain",new byte[0]); return; }
                     catch (Exception) { WriteBytes(ctx.Response,500,"text/plain",new byte[0]); return; }
                     if (image == null) { WriteBytes(ctx.Response,409,"text/plain",new byte[0]); return; }
+                    // The keyboard can be unplugged or replaced during the upstream download.
+                    if (!fileOnly && (daemon!=hidDaemon || !daemon.CheckFirmware(session).CanGenerate(expected)))
+                    {
+                        WriteBytes(ctx.Response,412,"text/plain",new byte[0]);
+                        return;
+                    }
                     ctx.Response.Headers["Content-Disposition"] = "attachment; filename=\"" + Firmware044.FileName + "\"";
                     WriteBytes(ctx.Response,200,"application/octet-stream",image);
                     return;
@@ -2542,7 +2572,7 @@ namespace StarbuffQ101Driver
                     string json = "{\"version\":\"" + EscapeJson(ver) +
                                   "\",\"host\":\"STARBUFF_Q101_Driver.exe\",\"nativeHid\":true,\"port\":" + Port +
                                   ",\"autoStart\":" + (IsAutoStartEnabled() ? "true" : "false") +
-                                  ",\"desktopVersion\":\""+UpdateCore.NativeVersion+"\",\"manualUpdate\":true,\"firmwareGenerator\":\"0.4.4\"" +
+                                  ",\"desktopVersion\":\""+UpdateCore.NativeVersion+"\",\"manualUpdate\":true,\"firmwareTarget\":\"0.4.4\",\"firmwareCheck\":1" +
                                   ",\"desktopUpdate\":\""+(next==null?"":next.version)+"\"" +
                                   ",\"updating\":"+(Volatile.Read(ref applying)!=0?"true":"false")+
                                   ",\"hasRemoteUrl\":" + (!string.IsNullOrWhiteSpace(RemoteManifestUrl) ? "true" : "false") + "}";
