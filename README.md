@@ -83,7 +83,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 
 ## 键盘固件与兼容性
 
-v1.5.1 自动读取固件能力。打开「更新」，右下角可查看当前说明。普通驱动升级不会刷写键盘。未刷机的 Q101 请先通过 USB 尝试连接，尚未确认所有原厂批次的兼容性。
+v1.5.2 在「更新」窗口提供[首次固件升级指南和反馈模板](docs/FIRMWARE.md)。未识别键盘时也可查看步骤并复制检测信息。普通驱动升级不会刷写键盘。未刷机的 Q101 请先通过 USB 尝试连接，尚未确认所有原厂批次的兼容性。
 
 [固件识别说明](docs/FIRMWARE.md) · [主键灯效实验固件 v0.4.4](https://github.com/zengxun33/meow-q101-driver/releases/tag/firmware-v0.4.4) · [手动刷写教程](https://github.com/zengxun33/meow-q101-driver/blob/firmware-v0.4.4/firmware-patches/0.4.4/FLASH-v0.4.4.md)
 
@@ -104,7 +104,7 @@ v1.5.1 自动读取固件能力。打开「更新」，右下角可查看当前�
 
 ## 桌面更新
 
-[查看 v1.5.1 版本说明和首次升级步骤](docs/RELEASE.md)
+[查看 v1.5.2 版本说明和首次升级步骤](docs/RELEASE.md)
 
 使用默认配置的桌面驱动会在启动约 3 秒后及随后每 6 小时检查更新。也可以点击左上角「更新」或使用托盘菜单。发现桌面更新后，用户确认才会下载、校验并重启驱动。
 

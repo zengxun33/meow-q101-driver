@@ -83,6 +83,7 @@ namespace StarbuffQ101Driver
         private SafeFileHandle hidHandle;
         private string connectedPath;
         private ushort connectedPid;
+        private ushort usbKeyboardRevision;
         private byte sideSeq = 0;
         private DateTime lastSideKeepalive = DateTime.MinValue;
         private DateTime lastTelemetryPoll = DateTime.MinValue;
@@ -227,10 +228,11 @@ namespace StarbuffQ101Driver
             catch { }
         }
 
-        private bool FindTargetDevice(out string path, out ushort pid)
+        private bool FindTargetDevice(out string path, out ushort pid, out ushort revision)
         {
             path = null;
             pid = 0;
+            revision = 0;
             Guid guid;
             Win32Hid.HidD_GetHidGuid(out guid);
             IntPtr set = Win32Hid.SetupDiGetClassDevs(ref guid, null, IntPtr.Zero, 0x12);
@@ -272,7 +274,11 @@ namespace StarbuffQ101Driver
                                 if (Win32Hid.HidP_GetCaps(preparsed, out caps) != 0x110000) continue;
                                 if (caps.UsagePage != 0xFF60 || caps.Usage != 0x61) continue;
                                 if (caps.InputLength != 33 || caps.OutputLength != 33) continue;
-                                if (attrs.Product == 0x5055) usbPath = devPath;
+                                if (attrs.Product == 0x5055)
+                                {
+                                    usbPath = devPath;
+                                    revision = attrs.Version;
+                                }
                                 else if (attrs.Product == 0x5088) rfPath = devPath;
                             }
                             finally { Win32Hid.HidD_FreePreparsedData(preparsed); }
@@ -461,7 +467,8 @@ namespace StarbuffQ101Driver
 
                 string path;
                 ushort pid;
-                if (!FindTargetDevice(out path, out pid))
+                ushort revision;
+                if (!FindTargetDevice(out path, out pid, out revision))
                 {
                     CloseHandleLocked();
                     return false;
@@ -479,6 +486,8 @@ namespace StarbuffQ101Driver
                 hidHandle = h;
                 connectedPath = path;
                 connectedPid = pid;
+                usbKeyboardRevision = revision;
+                ViaVersion = 0; // Never carry a previous device's VIA response across handles.
                 ConnectionMode = (pid == 0x5088) ? "rf" : "usb";
                 consecutiveTimeouts = 0;
                 sideBuild = -1;
@@ -903,7 +912,7 @@ namespace StarbuffQ101Driver
             lock (ioLock)
             {
                 return string.Format(CultureInfo.InvariantCulture,
-                    "{{\"nativeDaemon\":true,\"mainAudio\":true,\"audioSettings\":{21},\"sideBuild\":{22},\"connected\":{0},\"linkAwake\":{1},\"sideLeaseConfirmed\":{2},\"viaVersion\":{3},\"sideSupported\":{4},\"sideVersion\":\"{5}\"," +
+                    "{{\"nativeDaemon\":true,\"mainAudio\":true,\"audioSettings\":{21},\"sideBuild\":{22},\"usbKeyboardId\":\"{23}\",\"connected\":{0},\"linkAwake\":{1},\"sideLeaseConfirmed\":{2},\"viaVersion\":{3},\"sideSupported\":{4},\"sideVersion\":\"{5}\"," +
                     "\"sideNativeEffects\":{6},\"batteryPercent\":{7},\"connection\":\"{8}\",\"sideActive\":{9}," +
                     "\"viaEffect\":{10},\"viaBrightness\":{11},\"viaSpeed\":{12},\"viaHue\":{13},\"viaSat\":{14}," +
                     "\"sideCfg\":{{\"mode\":\"{15}\",\"colorIdx\":{16},\"r\":{17},\"g\":{18},\"b\":{19},\"brightness\":{20}}}}}",
@@ -912,7 +921,11 @@ namespace StarbuffQ101Driver
                     SideNativeEffects ? "true" : "false", BatteryPercent, ConnectionMode ?? "usb", SideActive ? "true" : "false",
                     ViaEffect, ViaBrightness, ViaSpeedVal, ViaHue, ViaSat,
                     SideCfg.Mode, SideCfg.ColorIdx, SideCfg.R, SideCfg.G, SideCfg.B, SideCfg.Brightness, MusicState(),
-                    Connected && LinkAwake && SideSupported ? sideBuild : -1);
+                    Connected && LinkAwake && SideSupported ? sideBuild : -1,
+                    // This is the matched USB keyboard descriptor, never the receiver, path or serial.
+                    Connected && connectedPid == 0x5055
+                        ? "VID_320F&PID_5055&REV_" + usbKeyboardRevision.ToString("X4", CultureInfo.InvariantCulture)
+                        : "");
             }
         }
 
@@ -926,14 +939,15 @@ namespace StarbuffQ101Driver
             lastUsbSwitchCheck = now;
             string curPath;
             ushort curPid;
-            if (!FindTargetDevice(out curPath, out curPid))
+            ushort curRevision;
+            if (!FindTargetDevice(out curPath, out curPid, out curRevision))
             {
                 Log("HID device removed from system");
                 CloseHandleLocked();
                 return;
             }
 
-            if (curPid != connectedPid || !string.Equals(curPath, connectedPath, StringComparison.OrdinalIgnoreCase))
+            if (curPid != connectedPid || curRevision != usbKeyboardRevision || !string.Equals(curPath, connectedPath, StringComparison.OrdinalIgnoreCase))
             {
                 Log("Detected transport switch 0x" + connectedPid.ToString("X4") + " -> 0x" + curPid.ToString("X4"));
                 CloseHandleLocked();

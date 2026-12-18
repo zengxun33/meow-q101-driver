@@ -15,7 +15,7 @@ const manifest=JSON.parse(fs.readFileSync(path.join(base,'dist','version.json'),
   p.setDefaultTimeout(12000);
   const old=['legacy','tamper'].includes(profile);
   const info={version:manifest.version,host:'STARBUFF_Q101_Driver.exe',nativeHid:true,hasRemoteUrl:profile!=='offline'};
-  if(!old) Object.assign(info,{desktopVersion:manifest.version,desktopUpdate:profile==='pending'?'1.5.2':'',updating:false});
+  if(!old) Object.assign(info,{desktopVersion:manifest.version,desktopUpdate:profile==='pending'?'1.5.3':'',updating:false});
   const requests=[],errors=[];
   let docCount=0, hid={};
   p.on('pageerror',err=>errors.push(err.message));
@@ -31,9 +31,9 @@ const manifest=JSON.parse(fs.readFileSync(path.join(base,'dist','version.json'),
       requests.push([u.pathname,q.method(),q.headers()['x-meow-update'],q.headers().origin]);
       if(profile==='error')return r.fulfill({json:{ok:false}});
       if(profile==='current')return r.fulfill({json:{ok:true,updated:false}});
-      info.desktopUpdate='1.5.2';
+      info.desktopUpdate='1.5.3';
       if(u.pathname==='/api/desktop-update')info.updating=true;
-      return r.fulfill({json:{ok:true,version:'1.5.2',desktop:true}});
+      return r.fulfill({json:{ok:true,version:'1.5.3',desktop:true}});
     }
     return r.fulfill({json:{}});
   });
@@ -66,45 +66,99 @@ const manifest=JSON.parse(fs.readFileSync(path.join(base,'dist','version.json'),
     else assert.equal(await a.textContent(),'重试');
     for(const req of requests)assert.deepEqual(req.slice(1),['POST','1','http://127.0.0.1:59137']);
   }
-  const fw=dlg.locator('a[href$="FIRMWARE.md"]');
-  assert.equal(await fw.count(),1);
-  assert.ok((await fw.getAttribute('href')).startsWith('https://github.com/zengxun33/meow-q101-driver/'));
+  const guideButton=dlg.locator('#openFirmwareGuide');
+  const guide=dlg.locator('#firmwareGuide');
+  const details=guide.locator('a');
+  assert.equal(await details.getAttribute('href'),'https://github.com/zengxun33/meow-q101-driver/blob/main/docs/FIRMWARE.md');
+  assert.ok(await guideButton.isVisible());
+  assert.ok(await guide.isHidden());
   if(old&&process.env.PREVIEW_DIR)await dlg.screenshot({path:path.join(process.env.PREVIEW_DIR,profile+'.png')});
   if(profile==='current'){
     const entry=dlg.locator('#updFirmware');
     const requestCount=requests.length;
-    const baseInfo={connected:true,linkAwake:true,viaVersion:11,sideSupported:true,sideVersion:'3.1.0',sideBuild:3,connection:'usb'};
-    const cases=[
-      [{},'固件可选升级'],
-      [{linkAwake:false,connection:'rf'},'固件说明'],
-      [{connection:'rf'},'固件可选升级'],
-      [{connected:false},'固件说明'],
-      [{sideSupported:false},'固件兼容性'],
-      [{sideVersion:'3.1.104',sideBuild:0x4d04},'固件可选升级'],
-      [{sideVersion:'3.1.105',sideBuild:0x4d05},'Meow RGB 已识别'],
-      [{sideVersion:'3.1.105',sideBuild:3},'固件说明'],
-      [{sideBuild:undefined},'固件说明'],
-      [{sideBuild:44},'固件说明'],
-      [{sideVersion:'3.1.106',sideBuild:0x4d06},'固件说明'],
-      [{viaVersion:0},'固件说明'],
-      [{connection:'ble'},'固件说明'],
-      [{},'固件可选升级'],
-      [null,'固件说明']
-    ];
-    for (const [fields,label] of cases){
+    await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+      writeText:async text=>{if(window.prohibitCopy)throw Error('denied');window.copied=text;}
+    }}));
+    const usb='VID_320F&PID_5055&REV_0102';
+    const baseInfo={connected:true,linkAwake:true,viaVersion:11,sideSupported:true,sideVersion:'3.1.0',sideBuild:3,connection:'usb',
+      usbKeyboardId:usb,devicePath:'private',serialNumber:'private',macros:'private'};
+    async function update(fields){
       hid=fields===null ? null : {...baseInfo,...fields};
       const response=p.waitForResponse(r=>r.url().includes('/api/hid/state?refresh=1'));
       await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
       await (await response).finished();
-      await p.waitForFunction(text=>document.querySelector('#updFirmware').textContent===text+' ↗',label);
+      await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    }
+    async function copy(){
+      await p.evaluate(()=>window.copied='');
+      await guide.locator('#copyDiagnostic').click();
+      await p.waitForFunction(()=>window.copied);
+      const value=await p.evaluate(()=>window.copied);
+      assert.doesNotMatch(value,/private|5088|serial|[\\]/i);
+      return value;
+    }
+    if(process.env.PREVIEW_DIR)await dlg.screenshot({path:path.join(process.env.PREVIEW_DIR,'entry.png')});
+    await guideButton.click();
+    assert.ok(await guide.isVisible());assert.ok(await a.isHidden());
+    if(process.env.PREVIEW_DIR)await dlg.screenshot({path:path.join(process.env.PREVIEW_DIR,'unplugged.png')});
+    assert.match(await copy(),/未识别键盘/);
+    await update({sideSupported:false});
+    await p.waitForFunction(()=>document.querySelector('#guideState').textContent.includes('VIA 11'));
+    if(process.env.PREVIEW_DIR)await dlg.screenshot({path:path.join(process.env.PREVIEW_DIR,'wired.png')});
+    const summary=await copy();
+    assert.ok(summary.includes(usb)&&summary.includes('USB 有线')&&!summary.includes('3.1.0'));
+    for(const fields of [{connection:'rf',usbKeyboardId:'VID_320F&PID_5088&REV_1234'},
+        {connected:false},{usbKeyboardId:usb+'\\private'},{connection:'ble'},{usbKeyboardId:undefined},null]){
+      await update(fields);
+      assert.doesNotMatch(await copy(),/VID_|REV_/);
+    }
+    await p.evaluate(()=>window.prohibitCopy=true);
+    await guide.locator('#copyDiagnostic').click();
+    await guide.locator('#guideReport').waitFor();
+    assert.match(await guide.locator('#guideReport').inputValue(),/未识别键盘/);
+    await update({sideSupported:false});
+    assert.ok(await guide.locator('#guideReport').isHidden());
+    await guide.locator('#backToUpdate').click();
+    assert.ok(await a.isVisible());assert.ok(await guide.isHidden());
+    assert.equal(await guide.locator('#guideReport').inputValue(),'');
+    const cases=[
+      [{},'固件可选升级'],
+      [{linkAwake:false,connection:'rf'},''],
+      [{connection:'rf'},'固件可选升级'],
+      [{connected:false},''],
+      [{sideSupported:false},''],
+      [{sideVersion:'3.1.104',sideBuild:0x4d04},'固件可选升级'],
+      [{sideVersion:'3.1.105',sideBuild:0x4d05},'Meow RGB 已识别'],
+      [{sideVersion:'3.1.105',sideBuild:3},''],
+      [{sideBuild:undefined},''],
+      [{sideBuild:44},''],
+      [{sideVersion:'3.1.106',sideBuild:0x4d06},''],
+      [{viaVersion:0},''],
+      [{connection:'ble'},''],
+      [{},'固件可选升级'],
+      [null,'']
+    ];
+    for (const [fields,label] of cases){
+      await update(fields);
+      await p.waitForFunction(text=>{
+        const entry=document.querySelector('#updFirmware');
+        return text ? !entry.hidden&&entry.textContent===text+' ↗' : entry.hidden;
+      },label);
+      assert.equal(await guideButton.isVisible(),!label);
       assert.equal(await entry.getAttribute('href'),'https://github.com/zengxun33/meow-q101-driver/'+
         (label==='固件可选升级'?'releases/tag/firmware-v0.4.4':'blob/main/docs/FIRMWARE.md'));
       assert.equal(await entry.getAttribute('data-offer')!==null,label==='固件可选升级');
-      if (process.env.PREVIEW_DIR&&fields&&Object.keys(fields).length===0)
-        await dlg.screenshot({path:path.join(process.env.PREVIEW_DIR,'firmware.png')});
     }
     assert.equal(requests.length,requestCount);
-    console.log('PASS firmware status, sleep, stale metadata, missing/unknown versions, no update writes');
+    console.log('PASS firmware guide, copy allowlist, clipboard fallback, sleep, disconnect, firmware state, no update writes');
+  }
+  if(profile==='pending'||profile==='web'||profile==='offline'){
+    await guideButton.click();
+    await p.keyboard.press('Escape');
+    await trigger.click();
+    await dlg.waitFor();
+    assert.ok(await guide.isHidden());
+    assert.ok(await guideButton.isVisible());
   }
   await p.keyboard.press('Escape');
   assert.equal(await dlg.isVisible(),false);

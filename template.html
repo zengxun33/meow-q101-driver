@@ -2846,7 +2846,13 @@
     border: none; border-radius: 50%; width: 30px; height: 30px; color: var(--text-secondary); background: #ffffff0c; }
   #driverUpdate footer { display: flex; justify-content: space-between; margin-top: 17px; padding-top: 15px;
     border-top: 1px solid var(--border-subtle); font-size: 12px; }
-  #driverUpdate footer a { color: var(--text-muted); }
+  #driverUpdate footer a, #driverUpdate footer button { color: var(--text-muted); }
+  #driverUpdate footer button { border: 0; padding: 0; background: transparent; }
+  #driverUpdate footer button:hover { color: white; }
+  #driverUpdate #guideTitle:focus { outline: none; }
+  #guideReport { width: 100%; resize: none; font: inherit; color: var(--text-primary);
+    background: #080b13; margin-top: 10px; border: 1px solid var(--border-strong);
+    border-radius: 9px; padding: 8px; user-select: text; }
   #updFirmware[data-offer] { color: #96caff; }
   #driverUpdate footer a:hover, #driverUpdate .dismiss:hover { color: white; }
   #driverUpdate a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -2855,15 +2861,30 @@
 <body>
   <dialog id="driverUpdate" aria-labelledby="updTitle" aria-describedby="updDesc">
     <button class="dismiss" type="button" aria-label="关闭更新窗口" autofocus>×</button>
-    <h2 id="updTitle">驱动更新</h2>
-    <small id="updBuild"></small>
-    <p id="updDesc" role="status"></p>
-    <button type="button" class="primary" id="updAction" hidden></button>
-    <a class="primary" id="updDownload" hidden target="_blank" rel="noopener noreferrer"></a>
-    <footer>
-      <a href="https://github.com/zengxun33/meow-q101-driver/releases/latest" target="_blank" rel="noopener noreferrer">手动下载</a>
-      <a id="updFirmware" href="https://github.com/zengxun33/meow-q101-driver/blob/main/docs/FIRMWARE.md" target="_blank" rel="noopener noreferrer">固件说明 ↗</a>
-    </footer>
+    <section id="updateBody">
+      <h2 id="updTitle">驱动更新</h2>
+      <small id="updBuild"></small>
+      <p id="updDesc" role="status"></p>
+      <button type="button" class="primary" id="updAction" hidden></button>
+      <a class="primary" id="updDownload" hidden target="_blank" rel="noopener noreferrer"></a>
+      <footer>
+        <a href="https://github.com/zengxun33/meow-q101-driver/releases/latest" target="_blank" rel="noopener noreferrer">手动下载</a>
+        <button type="button" id="openFirmwareGuide" aria-controls="firmwareGuide">固件升级指南 ›</button>
+        <a hidden id="updFirmware" href="https://github.com/zengxun33/meow-q101-driver/blob/main/docs/FIRMWARE.md" target="_blank" rel="noopener noreferrer">固件说明 ↗</a>
+      </footer>
+    </section>
+    <section id="firmwareGuide" hidden aria-labelledby="guideTitle">
+      <h2 id="guideTitle" tabindex="-1">固件升级指南</h2>
+      <small id="guideState"></small>
+      <p id="guideSteps"></p>
+      <p>请先核对键盘底标和原厂固件。型号或版本不明时，请保留现有固件。</p>
+      <button type="button" class="primary" id="copyDiagnostic" aria-live="polite">复制检测信息</button>
+      <textarea id="guideReport" aria-label="检测信息，按 Ctrl+C 复制" rows="5" readonly hidden></textarea>
+      <footer>
+        <button type="button" id="backToUpdate">‹ 返回</button>
+        <a href="https://github.com/zengxun33/meow-q101-driver/blob/main/docs/FIRMWARE.md" target="_blank" rel="noopener noreferrer">查看核对步骤 ↗</a>
+      </footer>
+    </section>
   </dialog>
 
 <!-- ================= FIRST-LAUNCH WELCOME SPLASH (SHOWN ONLY ON FIRST LAUNCH) ================= -->
@@ -6657,14 +6678,98 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     updateStatusHUD();
   }
 
+  // Only format already observed identifiers. Never infer firmware compatibility from a USB ID.
+  let guideDeviceId = '';
+  let guideUnavailable = false;
+  function guideSnapshot() {
+    const present = isHardwareConnected() && !(nativeDaemonMode && guideUnavailable);
+    const awake = present && (!nativeDaemonMode || nativeLinkAwake);
+    const connection = present ? getEffectiveConnection() : '';
+    let usb = '';
+    if (present && connection === 'usb') {
+      if (nativeDaemonMode && /^VID_320F&PID_5055&REV_[0-9A-F]{4}$/.test(guideDeviceId)) usb = guideDeviceId;
+      if (!nativeDaemonMode && viaHidDevice?.opened && viaHidDevice.vendorId === 0x320f && viaHidDevice.productId === 0x5055)
+        usb = 'VID_320F&PID_5055';
+    }
+    const via = awake && Number.isInteger(viaProtocolVer) && viaProtocolVer > 0 && viaProtocolVer <= 65535 ? viaProtocolVer : 0;
+    const side = awake && SIDE_HW.supported && SIDE_HW.build >= 0 && /^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(SIDE_HW.version) ? SIDE_HW.version : '';
+    const status = !present ? '未识别键盘' : !awake ? '等待键盘唤醒' :
+      (({usb:'USB 有线',rf:'2.4G 无线',ble:'蓝牙'})[connection] || '连接方式未知') +
+      (via ? ' · VIA ' + via : ' · 未确认 VIA');
+    return {status, usb, side, via, awake, connection};
+  }
+
+  function refreshGuide() {
+    if (document.getElementById('firmwareGuide').hidden) return;
+    const g = guideSnapshot();
+    const report = document.getElementById('guideReport');
+    const state = document.getElementById('guideState');
+    if (state.textContent !== g.status || state.dataset.device !== g.usb) {
+      report.hidden = true;
+      report.value = '';
+      document.getElementById('copyDiagnostic').textContent = '复制检测信息';
+      state.dataset.device = g.usb;
+    }
+    state.textContent = g.status;
+    document.getElementById('guideSteps').textContent = !g.awake || g.connection !== 'usb'
+      ? '拔下接收器，用 USB 数据线直连并切换有线模式。若仍未识别，请补充键盘本体的硬件 ID。'
+      : g.via === 11 && !g.side
+        ? '已识别 VIA，尚未确认侧灯扩展。普通改键和灯效可用时，无需刷机。'
+        : '当前无法确定固件版本。请将检测信息和键盘底标型号交给维护者核对。';
+  }
+
+  function initFirmwareGuide(dialog, info) {
+    const byId = id => document.getElementById(id);
+    const guide = byId('firmwareGuide'), copy = byId('copyDiagnostic'), report = byId('guideReport');
+    const open = byId('openFirmwareGuide');
+    let reset;
+    function switchView(show) {
+      clearTimeout(reset);
+      copy.textContent = '复制检测信息';
+      report.hidden = true;
+      report.value = '';
+      guide.hidden = !show;
+      byId('updateBody').hidden = show;
+      dialog.setAttribute('aria-labelledby', show ? 'guideTitle' : 'updTitle');
+      dialog.setAttribute('aria-describedby', show ? 'guideSteps' : 'updDesc');
+      if (show) refreshGuide();
+      if (dialog.open) (show ? byId('guideTitle') : open.hidden ? byId('updFirmware') : open).focus();
+    }
+    open.onclick = () => switchView(true);
+    byId('backToUpdate').onclick = () => switchView(false);
+    dialog.addEventListener('close', () => switchView(false));
+    copy.onclick = async () => {
+      const g = guideSnapshot();
+      const ver = /^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(info?.desktopVersion) ? info.desktopVersion : '';
+      const text = ['Meow Q101 · ' + (ver ? '桌面 v' + ver : info ? '旧版桌面' : '独立网页'),
+        g.status, '键盘 USB ID　' + (g.usb || '未读取，请补充有线硬件 ID'),
+        '侧灯接口　' + (g.side || '未确认')].join('\n');
+      clearTimeout(reset);
+      report.hidden = true;
+      try {
+        await navigator.clipboard.writeText(text);
+        if (guide.hidden) return;
+        copy.textContent = '已复制';
+        reset = setTimeout(() => { copy.textContent = '复制检测信息'; }, 1900);
+      } catch (_) {
+        if (guide.hidden) return;
+        report.value = text;
+        report.hidden = false;
+        report.focus();
+        report.select();
+        copy.textContent = '请按 Ctrl + C 复制';
+      }
+    };
+  }
+
   // Several Meow builds share 3.1.105 / 0x4d05. INFO alone cannot identify an image CRC.
   function updateFirmwareLink() {
     const link = document.getElementById('updFirmware');
     if (!link) return;
     const project = 'https://github.com/zengxun33/meow-q101-driver/';
-    const awake = isHardwareConnected() && (!nativeDaemonMode || nativeLinkAwake);
+    const awake = isHardwareConnected() && (!nativeDaemonMode || (nativeLinkAwake && !guideUnavailable));
     const build = SIDE_HW.build;
-    let text = '固件说明';
+    let text = '';
     let hint = '查看兼容范围和连接说明';
     let available = false;
     if (awake && viaProtocolVer === 11) {
@@ -6679,15 +6784,16 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
       } else if (version === '3.1.105' && build === 0x4d05) {
         text = 'Meow RGB 已识别';
         hint = '多个版本共用此标识，查看固件说明与 CRC 核对方法';
-      } else if (!version) {
-        text = '固件兼容性';
-        hint = '已识别 VIA，未确认侧灯扩展。请先核对型号和固件';
       }
     }
+    const first = document.getElementById('openFirmwareGuide');
+    first.hidden = !!text;
+    link.hidden = !text;
+    refreshGuide();
     link.href = project + (available ? 'releases/tag/firmware-v0.4.4' : 'blob/main/docs/FIRMWARE.md');
     link.title = hint;
     link.toggleAttribute('data-offer', available);
-    link.textContent = text + ' ↗';
+    link.textContent = text ? text + ' ↗' : '';
   }
 
   function updateSideHwNote() {
@@ -6861,6 +6967,8 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     nativeDaemonMode = true;
     const wasConnected = nativeConnected;
     nativeConnected = Boolean(st.connected);
+    guideUnavailable = false;
+    guideDeviceId = nativeConnected && typeof st.usbKeyboardId === 'string' ? st.usbKeyboardId : '';
     nativeLinkAwake = (typeof st.linkAwake === 'boolean') ? st.linkAwake : nativeConnected;
     viaProtocolVer = st.viaVersion || 0;
     SIDE_HW.supported = Boolean(st.sideSupported);
@@ -6957,6 +7065,8 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
       }
     } catch (_) {}
     if (nativeDaemonMode) {
+      guideUnavailable = true;
+      guideDeviceId = '';
       SIDE_HW.build = -1;
       updateFirmwareLink();
     }
@@ -8096,6 +8206,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     let busy = false, restarting = false, currentVersion = false, pending = info?.desktopUpdate || '';
     const initial = info;
     const legacy = !!info && !info.desktopVersion;
+    initFirmwareGuide(dialog, info);
     function label() {
       const available = !!pending || legacy;
       trigger.toggleAttribute('data-pending',available);
