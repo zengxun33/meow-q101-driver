@@ -64,12 +64,22 @@ if (-not $patch.Success) { throw 'Firmware delta missing' }
 $delta = Join-Path $privateDir 'meow-rgb-044.delta'
 [IO.File]::WriteAllText($delta, $patch.Groups[1].Value, [Text.Encoding]::ASCII)
 
+# Embed only the small x86 GUI host. No vendor EXE, firmware or paths from the build machine.
+$window = Join-Path $privateDir 'Meow-Q101-Firmware.exe'
+$vendorFiles = Join-Path $Root 'app\VendorFiles.cs'
+& $csc /nologo /platform:x86 /target:winexe /optimize+ `
+    ("/out:" + $window) /r:System.Windows.Forms.dll /r:System.Drawing.dll `
+    (Join-Path $Root 'app\FirmwareWindow.cs') $vendorFiles
+if ($LASTEXITCODE -ne 0) { throw "Firmware window build failed" }
+
 & $csc /nologo /unsafe /target:winexe /optimize+ `
     ("/win32icon:" + $icoPath) `
     ("/out:" + $outExe) `
     /r:System.Windows.Forms.dll `
     /r:System.Drawing.dll `
     /r:System.Web.Extensions.dll `
+    /r:System.IO.Compression.dll ("/resource:" + $window + ",meow-firmware-window") `
+    $vendorFiles (Join-Path $Root 'app\FirmwareBridge.cs') `
     ("/resource:" + $delta + ",meow-rgb-044.delta") `
     $srcCs (Join-Path $Root "app\MainAudio.cs") (Join-Path $Root "app\Firmware044.cs") (Join-Path $Root "app\FirmwareProbe.cs") $core $versionCs
 if ($LASTEXITCODE -ne 0) { throw "csc.exe failed with exit code $LASTEXITCODE" }

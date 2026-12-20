@@ -48,7 +48,7 @@ namespace StarbuffQ101Driver
             finally { Win32Hid.HidD_FreePreparsedData(p); }
         }
 
-        static string VersionPath(string activePath)
+        internal static string VersionPath(string activePath, bool requireWiredOnly=false)
         {
             Guid guid;
             Win32Hid.HidD_GetHidGuid(out guid);
@@ -75,6 +75,7 @@ namespace StarbuffQ101Driver
                         uint needed;
                         if (!GetDetail(set,ref iface,detail,size,out needed,ref dev)) return null;
                         string candidate=Marshal.PtrToStringUni(IntPtr.Add(detail,4));
+                        if (requireWiredOnly && candidate.StartsWith(@"\\?\hid#vid_320f&pid_5088&",StringComparison.OrdinalIgnoreCase)) return null;
                         if (!candidate.StartsWith(@"\\?\hid#vid_320f&pid_5055&",StringComparison.OrdinalIgnoreCase)) continue;
                         uint parent,physical;
                         var id=new StringBuilder(256);

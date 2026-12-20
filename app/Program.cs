@@ -444,6 +444,7 @@ namespace StarbuffQ101Driver
         {
             lock (ioLock)
             {
+                if (disposed || firmwarePaused) return false;
                 if (forceReopen && hidHandle != null)
                 {
                     Log("Force reopening HID handle...");
@@ -2222,6 +2223,11 @@ namespace StarbuffQ101Driver
                     return;
                 }
 
+                if (FirmwareBridge.WindowOpen())
+                {
+                    if (!silent) MessageBox.Show("请先关闭固件升级器，再打开驱动。",AppName);
+                    return;
+                }
                 hidDaemon = new NativeHidDaemon(BaseDir);
                 hidDaemon.OnStateChanged = UpdateTrayStatusText;
 
@@ -2429,8 +2435,8 @@ namespace StarbuffQ101Driver
 
                 ctx.Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
                 ctx.Response.Headers["Pragma"] = "no-cache";
-                // Only return verified bytes for an explicit local request. No client URL or file path.
-                if (rawPath == "/api/firmware/prepare" || rawPath == "/api/firmware/check")
+                // File preparation and the interactive window accept no client URL, file path or commands.
+                if (rawPath == "/api/firmware/prepare" || rawPath == "/api/firmware/check" || rawPath == "/api/firmware/open")
                 {
                     var req = ctx.Request;
                     if (!UpdateCore.LocalRequest(req.HttpMethod, req.Url.Authority, req.Headers["Origin"],
@@ -2445,6 +2451,33 @@ namespace StarbuffQ101Driver
                     var daemon=hidDaemon;
                     // File-only is an explicit user action and makes no claim about any device.
                     bool fileOnly=req.Headers["X-Meow-File-Only"]=="1" && session==null && expected==null;
+                    bool launch=req.Headers["X-Meow-Launch"]=="1";
+                    if (rawPath=="/api/firmware/open")
+                    {
+                        var staged=FirmwareBridge.Take(req.Headers["X-Meow-Ticket"],session,expected);
+                        if (!launch || fileOnly || staged==null || daemon==null)
+                        {
+                            WriteBytes(ctx.Response,412,"text/plain",new byte[0]);
+                            return;
+                        }
+                        if (Interlocked.CompareExchange(ref applying,2,0)!=0)
+                        {
+                            WriteBytes(ctx.Response,409,"text/plain",new byte[0]);
+                            return;
+                        }
+                        bool started=false;
+                        try { started=staged.Open(daemon,()=>Interlocked.Exchange(ref applying,0)); }
+                        catch (Exception) { }
+                        finally { if (!started) Interlocked.Exchange(ref applying,0); }
+                        WriteBytes(ctx.Response,started ? 200 : 412,"application/json; charset=utf-8",
+                            Encoding.UTF8.GetBytes(started ? "{\"opened\":true}" : "{\"opened\":false}"));
+                        return;
+                    }
+                    if (launch && (fileOnly || rawPath!="/api/firmware/prepare" || FirmwareBridge.WindowOpen() || Volatile.Read(ref applying)!=0))
+                    {
+                        WriteBytes(ctx.Response,412,"text/plain",new byte[0]);
+                        return;
+                    }
                     var detection=fileOnly || daemon==null ? new FirmwareProbe.Result() : daemon.CheckFirmware(session);
                     if (rawPath == "/api/firmware/check")
                     {
@@ -2463,12 +2496,19 @@ namespace StarbuffQ101Driver
                     catch (InvalidDataException) { WriteBytes(ctx.Response,422,"text/plain",new byte[0]); return; }
                     catch (Exception) { WriteBytes(ctx.Response,500,"text/plain",new byte[0]); return; }
                     if (image == null) { WriteBytes(ctx.Response,409,"text/plain",new byte[0]); return; }
+                    byte[] vendor=null;
+                    if (launch)
+                    {
+                        try { vendor=FirmwareBridge.Resolve(BaseDir); }
+                        catch (Exception) { WriteBytes(ctx.Response,424,"text/plain",new byte[0]); return; }
+                    }
                     // The keyboard can be unplugged or replaced during the upstream download.
                     if (!fileOnly && (daemon!=hidDaemon || !daemon.CheckFirmware(session).CanGenerate(expected)))
                     {
                         WriteBytes(ctx.Response,412,"text/plain",new byte[0]);
                         return;
                     }
+                    if (launch) ctx.Response.Headers["X-Meow-Ticket"]=FirmwareBridge.Stage(vendor,image,session,expected);
                     ctx.Response.Headers["Content-Disposition"] = "attachment; filename=\"" + Firmware044.FileName + "\"";
                     WriteBytes(ctx.Response,200,"application/octet-stream",image);
                     return;
@@ -2572,9 +2612,9 @@ namespace StarbuffQ101Driver
                     string json = "{\"version\":\"" + EscapeJson(ver) +
                                   "\",\"host\":\"STARBUFF_Q101_Driver.exe\",\"nativeHid\":true,\"port\":" + Port +
                                   ",\"autoStart\":" + (IsAutoStartEnabled() ? "true" : "false") +
-                                  ",\"desktopVersion\":\""+UpdateCore.NativeVersion+"\",\"manualUpdate\":true,\"firmwareTarget\":\"0.4.4\",\"firmwareCheck\":1" +
+                                  ",\"desktopVersion\":\""+UpdateCore.NativeVersion+"\",\"manualUpdate\":true,\"firmwareTarget\":\"0.4.4\",\"firmwareCheck\":1,\"firmwareWindow\":1" +
                                   ",\"desktopUpdate\":\""+(next==null?"":next.version)+"\"" +
-                                  ",\"updating\":"+(Volatile.Read(ref applying)!=0?"true":"false")+
+                                  ",\"updating\":"+(Volatile.Read(ref applying)==1?"true":"false")+
                                   ",\"hasRemoteUrl\":" + (!string.IsNullOrWhiteSpace(RemoteManifestUrl) ? "true" : "false") + "}";
                     WriteBytes(ctx.Response, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json));
                     return;

@@ -65,11 +65,55 @@ class FirmwareTests
         Check((string)offline.GetType().GetField("status").GetValue(offline)=="unknown");
         Console.WriteLine("PASS fixed version request, CRC/INFO agreement, current/unknown/invalid denied");
     }
+    // Verification only: never start a process or communicate with HID.
+    static void WindowPackage(Assembly exe, string root, byte[] image)
+    {
+        var bridge=exe.GetType("StarbuffQ101Driver.FirmwareBridge",true);
+        var files=exe.GetType("StarbuffQ101Driver.VendorFiles",true);
+        Func<string,string> collection=s=>(string)files.GetMethod("Collection",Flags).Invoke(null,new object[]{s});
+        string id="VID_320F&PID_5055&MI_02&COL04#example#";
+        Check(collection(id).Length==64 && collection(id)==collection(id.ToLowerInvariant()));
+        Check(collection(id+id)==collection(id) && collection(id+id.Replace("example","other"))=="");
+        Check(collection(id.Replace("5055","5088"))=="" && collection(id.Replace("COL04","COL03"))=="");
+        Func<string,string,bool> imported=(label,name)=>(bool)files.GetMethod("CorrectImage",Flags).Invoke(null,new object[]{label,name,"rgb.bin"});
+        string shown="Firmware Verson=0x00\r\ncode_Size=131060(0x1FFF4)code_crc=7A1501EB";
+        Check(imported(shown,"rgb.bin") && !imported(shown,"other.bin") && !imported(shown,""));
+        Check(!imported(shown.Replace("7A1501EB","B00C451E"),"rgb.bin") &&
+            !imported(shown.Replace("131060","126292"),"rgb.bin") && !imported(shown+"0","rgb.bin"));
+        using(var host=exe.GetManifestResourceStream("meow-firmware-window"))
+            Check(host!=null && host.Length>4096 && host.Length<65536);
+        try
+        {
+            bridge.GetMethod("Unpack",Flags).Invoke(null,new object[]{new byte[208120]});
+            throw new Exception("corrupt updater archive accepted");
+        }
+        catch(TargetInvocationException ex) { if (!(ex.InnerException is InvalidDataException)) throw; }
+        var take=bridge.GetMethod("Take",Flags);
+        Check(take.Invoke(null,new object[]{"bogus","session","F2979115"})==null);
+        var daemon=exe.GetType("StarbuffQ101Driver.NativeHidDaemon",true);
+        var obj=Activator.CreateInstance(daemon,new object[]{Path.GetTempPath()});
+        var instance=BindingFlags.Instance|BindingFlags.NonPublic;
+        Check(!(bool)daemon.GetMethod("PauseForFirmware",instance).Invoke(obj,new object[]{"wrong"}));
+        var paused=daemon.GetField("firmwarePaused",instance);
+        paused.SetValue(obj,true);
+        daemon.GetMethod("ResumeAfterFirmware",instance).Invoke(obj,null);
+        Check(!(bool)paused.GetValue(obj));
+        if (image==null) return;
+        var program=(byte[])bridge.GetMethod("Resolve",Flags).Invoke(null,new object[]{root});
+        Check(Hash(program)=="ae26c52d3f4b525870530d7acb387a294b512cae1659038127574dbb7fd1b938");
+        string ticket=(string)bridge.GetMethod("Stage",Flags).Invoke(null,new object[]{program,image,"abc","F2979115"});
+        Check(take.Invoke(null,new object[]{ticket,"other","F2979115"})==null);
+        Check(take.Invoke(null,new object[]{ticket,"abc","B00C451E"})==null);
+        Check(take.Invoke(null,new object[]{ticket,"abc","F2979115"})!=null);
+        Check(take.Invoke(null,new object[]{ticket,"abc","F2979115"})==null);
+        Console.WriteLine("PASS pinned official GUI, image, connection and single-use handoff");
+    }
     static void Main(string[] args)
     {
         ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
         var exe = Assembly.Load(File.ReadAllBytes(Path.Combine(args[0],"STARBUFF_Q101_Driver.exe")));
         Detection(exe);
+        WindowPackage(exe,null,null);
         var fw = exe.GetType("StarbuffQ101Driver.Firmware044",true);
         var core = exe.GetType("StarbuffQ101Driver.UpdateCore",true);
         string url = (string)fw.GetField("Source",Flags).GetRawConstantValue();
@@ -91,6 +135,7 @@ class FirmwareTests
         var result=(byte[])fw.GetMethod("Generate",Flags).Invoke(null,new object[]{data});
         Check(Hash(data)==BaseSha && result.Length==131060 && Hash(result)==Expected);
         Check(BitConverter.ToUInt32(result,result.Length-4)==0x7a1501ebu);
+        if(args.Length>2) WindowPackage(exe,args[2],result);
         data[2000]^=1;
         Reject(fw,data);
         Console.WriteLine("PASS v3.1.0 -> RGB 0.4.4, exact tested SHA-256 and CRC 7A1501EB, tamper rejection");

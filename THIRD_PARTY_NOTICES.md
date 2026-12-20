@@ -69,3 +69,7 @@ Full text available at: http://scripts.sil.org/OFL
 - **IQUNIX**, **MQ80**, **STARBUFF**, **Q101**, **VIA**, **QMK**, and **Windows** are trademarks or registered trademarks of their respective owners.
 - `meow-q101-driver` (Meow Studio) is an independent, unofficial community open-source project and is not affiliated with, endorsed by, or supported by IQUNIX or STARBUFF.
 - The Meow Studio cat icon/logo (`assets/meow_icon_white.png`, `assets/meow_logo_white.png`, `app/meow_desktop.ico`, `app/app.ico`) and the 5 bundled keyboard visual layers (`assets/01_barebone.jpg`–`assets/05_hero_splash_kb.png`) are included for use with this project under the repository's MIT License.
+
+## Optional IQUNIX MQ80 updater
+
+The Windows driver can open the original IQUNIX MQ80 CS836B V0109 WinForms interface after an explicit request. The vendor executable and original firmware are not included in this repository or the driver package. They remain the property of their respective owners. The application verifies the local copy or downloads the [original IQUNIX package](https://cdn.shopify.com/s/files/1/0676/7853/5986/files/MQ80-CS836B-V0109-20241220.exe.zip?v=1744019164). The file selection follows the [upstream instructions](https://github.com/xiaoliu-heng/q101-mq80-battery-bar#刷写步骤). Flashing is a manual operation.

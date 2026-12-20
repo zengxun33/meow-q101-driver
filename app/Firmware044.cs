@@ -9,9 +9,9 @@ namespace StarbuffQ101Driver
     internal static class Firmware044
     {
         internal const string Source = "https://github.com/xiaoliu-heng/q101-mq80-battery-bar/releases/download/v3.1.0/MQ80-CS836B-V0109-20241220-BatteryBar-SideHID-v3.1.0-USB-RF-EXPERIMENTAL.bin";
-        internal const string FileName = "Meow-Q101-CS836B-V0109-RGB-0.4.4-EXPERIMENTAL.bin";
+        internal const string FileName = VendorFiles.Image;
         internal const string InputHash = "5757c625adf427a4932a9fb9e8e7be0e5a4a88311e4484278d771c5c1b29cf0a";
-        internal const string OutputHash = "084ba157ca62008f8ca95dd54e42af3af11835f4215a7d4130fb402920572a78";
+        internal const string OutputHash = VendorFiles.ImageHash;
         const int InputSize = 129732, OutputSize = 131060;
         static int busy;
 

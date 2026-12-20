@@ -1,6 +1,6 @@
 {
-  "version": "1.5.4",
-  "updatedAt": "2026-12-18",
+  "version": "1.5.5",
+  "updatedAt": "2026-12-20",
   "htmlFile": "STARBUFF_Q101_WebDriver.html",
-  "notes": "USB 有线连接可自动核对已知固件版本与 CRC。未确认兼容时仍可单独生成 BIN，驱动不会自动刷写。"
+  "notes": "可为已匹配的有线键盘生成固件并打开官方升级器，刷写仍由本人操作。"
 }
