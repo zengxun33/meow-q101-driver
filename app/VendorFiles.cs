@@ -11,8 +11,8 @@ namespace StarbuffQ101Driver
         internal const string LocalName = "MQ80-CS836B-V0109-20241220-Updater.exe";
         internal const string ToolHash = "ae26c52d3f4b525870530d7acb387a294b512cae1659038127574dbb7fd1b938";
         internal const int ToolLength = 2580992;
-        internal const string Image = "Meow-Q101-CS836B-V0109-RGB-0.4.4-EXPERIMENTAL.bin";
-        internal const string ImageHash = "084ba157ca62008f8ca95dd54e42af3af11835f4215a7d4130fb402920572a78";
+        internal const string Image = "Meow-Q101-CS836B-V0109-RGB-0.4.5-EXPERIMENTAL.bin";
+        internal const string ImageHash = "112684ab16fedc49e39cf567006947248ad4c4daa160b0f9055a5d08c1058e73";
         internal const string Library = "IQUNIX-MQ80.vendor";
         internal const string Window = "Meow-Q101-Firmware.exe";
         internal const string WindowMutex = @"Local\MeowStudio-Q101-Firmware-Window";
@@ -34,7 +34,7 @@ namespace StarbuffQ101Driver
         internal static bool CorrectImage(string label,string selected,string required)
         {
             return string.Equals(selected,required,StringComparison.OrdinalIgnoreCase) &&
-                Regex.IsMatch(label,@"\bcode_Size\s*=\s*131060\s*\(0x1FFF4\)\s*code_crc\s*=\s*7A1501EB\s*\z",
+                Regex.IsMatch(label,@"\bcode_Size\s*=\s*131060\s*\(0x1FFF4\)\s*code_crc\s*=\s*7DED5BBA\s*\z",
                     RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         }
 

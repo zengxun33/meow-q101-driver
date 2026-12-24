@@ -142,6 +142,8 @@ namespace StarbuffQ101Driver
 
         // Cached VIA Channel 3 main backlight state
         public volatile int ViaEffect = -1;
+        // Variant state is volatile and private to the current keyboard.
+        private bool ripple045, rippleActive;
         public volatile int ViaBrightness = -1;
         public volatile int ViaSpeedVal = -1;
         public volatile int ViaHue = -1;
@@ -418,6 +420,7 @@ namespace StarbuffQ101Driver
                 try { hidHandle.Dispose(); } catch { }
                 hidHandle = null;
             }
+            ripple045 = rippleActive = false;
             ForgetMusicDevice();
             bool wasConnected = Connected;
             Connected = false;
@@ -491,6 +494,7 @@ namespace StarbuffQ101Driver
                 firmwareSession = Guid.NewGuid().ToString("N");
                 connectedPid = pid;
                 usbKeyboardRevision = revision;
+                ripple045 = rippleActive = false;
                 ViaVersion = 0; // Never carry a previous device's VIA response across handles.
                 ConnectionMode = (pid == 0x5088) ? "rf" : "usb";
                 consecutiveTimeouts = 0;
@@ -548,10 +552,42 @@ namespace StarbuffQ101Driver
             return p;
         }
 
+        private bool ReadRippleModeLocked()
+        {
+            // 0.4.5 reports exactly the same SideHID version. Never use that
+            // version, or only VID/PID, as evidence of this main-light feature.
+            byte[] r = ExchangeLocked(MakePkt(8, 3, 2), 450, 1);
+            bool valid = r != null && r.Length == 32 && r[0] == 8 && r[1] == 3 && r[2] == 2 && r[3] <= 18;
+            if (valid) ViaEffect = r[3];
+            ripple045 = valid && ViaVersion == 11 && r[28] == 77 && r[29] == 73 &&
+                r[30] == 5 && (r[31] == 0 || (r[31] == 1 && ViaEffect == 12));
+            rippleActive = ripple045 && r[31] == 1;
+            return ripple045;
+        }
+
+        private byte[] SelectRippleLocked(byte[] request)
+        {
+            // Keep the preflight, switch and confirmation on the same handle.
+            if (!ripple045 || !LinkAwake || ViaVersion != 11 || !ReadRippleModeLocked()) return null;
+            if (music != null) StopMusicLocked(false);
+            byte[] mode = ExchangeLocked(MakePkt(7, 3, 2, 12), 650, 1);
+            if (mode == null || mode.Length != 32 || mode[0] != 7 || mode[1] != 3 || mode[2] != 2 || mode[3] != 12)
+            {
+                ReadRippleModeLocked();
+                return null;
+            }
+            byte[] ack = ExchangeLocked(MakePkt(7, 3, 4, request[3], request[4], 77, 73), 650, 1);
+            if (!ReadRippleModeLocked() || !rippleActive || ack == null || ack.Length != 32 ||
+                ack[0] != 7 || ack[1] != 3 || ack[2] != 4 || ack[3] != request[3] || ack[4] != request[4] ||
+                ack[5] != 77 || ack[6] != 73 || ack[31] != 169) return null;
+            ViaHue = request[3];
+            ViaSat = request[4];
+            return ack;
+        }
+
         private void ReadViaBacklightLocked()
         {
-            byte[] rEff = ExchangeLocked(MakePkt(0x08, 3, 2), 450, 1);
-            if (rEff != null && rEff[0] == 0x08) ViaEffect = rEff[3];
+            ReadRippleModeLocked();
             byte[] rBri = ExchangeLocked(MakePkt(0x08, 3, 1), 450, 1);
             if (rBri != null && rBri[0] == 0x08 && rBri[3] <= 9) ViaBrightness = rBri[3];
             byte[] rSpd = ExchangeLocked(MakePkt(0x08, 3, 3), 450, 1);
@@ -837,13 +873,17 @@ namespace StarbuffQ101Driver
                 {
                     if (!EnsureConnectedAndSync(false, false)) return null;
                 }
+                if (req32[0] == 7 && req32[1] == 3 && req32[2] == 4 && req32[5] == 77 && req32[6] == 73)
+                    return SelectRippleLocked(req32);
+                if (req32[0] == 7 && req32[1] == 3 && req32[2] == 2 && req32[3] > 18) return null;
+                if (req32[0] == 9 && req32[1] == 3 && rippleActive) return null;
                 if (music != null && req32[0] == 7 && req32[1] == 3) StopMusicLocked(false);
                 byte[] rep = ExchangeLocked(req32, 650, 2);
                 // Keep cached VIA Channel 3 mirror up to date when UI modifies lighting!
                 if (req32[0] == 0x07 && req32[1] == 3)
                 {
                     if (req32[2] == 1) ViaBrightness = req32[3];
-                    else if (req32[2] == 2) ViaEffect = req32[3];
+                    else if (req32[2] == 2 && rep != null) { ViaEffect = req32[3]; rippleActive = false; }
                     else if (req32[2] == 3) { ViaSpeedVal = req32[3]; SideCfg.ViaSpeed = req32[3]; }
                     else if (req32[2] == 4) { ViaHue = req32[3]; ViaSat = req32[4]; }
                 }
@@ -920,20 +960,20 @@ namespace StarbuffQ101Driver
             lock (ioLock)
             {
                 return string.Format(CultureInfo.InvariantCulture,
-                    "{{\"nativeDaemon\":true,\"mainAudio\":true,\"audioSettings\":{21},\"sideBuild\":{22},\"usbKeyboardId\":\"{23}\",\"firmwareSession\":\"{24}\",\"connected\":{0},\"linkAwake\":{1},\"sideLeaseConfirmed\":{2},\"viaVersion\":{3},\"sideSupported\":{4},\"sideVersion\":\"{5}\"," +
+                    "{{\"nativeDaemon\":true,\"mainAudio\":true,\"ripple045\":{25},\"audioSettings\":{21},\"sideBuild\":{22},\"usbKeyboardId\":\"{23}\",\"firmwareSession\":\"{24}\",\"connected\":{0},\"linkAwake\":{1},\"sideLeaseConfirmed\":{2},\"viaVersion\":{3},\"sideSupported\":{4},\"sideVersion\":\"{5}\"," +
                     "\"sideNativeEffects\":{6},\"batteryPercent\":{7},\"connection\":\"{8}\",\"sideActive\":{9}," +
                     "\"viaEffect\":{10},\"viaBrightness\":{11},\"viaSpeed\":{12},\"viaHue\":{13},\"viaSat\":{14}," +
                     "\"sideCfg\":{{\"mode\":\"{15}\",\"colorIdx\":{16},\"r\":{17},\"g\":{18},\"b\":{19},\"brightness\":{20}}}}}",
                     Connected ? "true" : "false", LinkAwake ? "true" : "false", sideLeaseConfirmed ? "true" : "false",
                     ViaVersion, SideSupported ? "true" : "false", SideVersion ?? "",
                     SideNativeEffects ? "true" : "false", BatteryPercent, ConnectionMode ?? "usb", SideActive ? "true" : "false",
-                    ViaEffect, ViaBrightness, ViaSpeedVal, ViaHue, ViaSat,
+                    rippleActive && ViaEffect == 12 ? 21 : ViaEffect, ViaBrightness, ViaSpeedVal, ViaHue, ViaSat,
                     SideCfg.Mode, SideCfg.ColorIdx, SideCfg.R, SideCfg.G, SideCfg.B, SideCfg.Brightness, MusicState(),
                     Connected && LinkAwake && SideSupported ? sideBuild : -1,
                     // This is the matched USB keyboard descriptor, never the receiver, path or serial.
                     Connected && connectedPid == 0x5055
                         ? "VID_320F&PID_5055&REV_" + usbKeyboardRevision.ToString("X4", CultureInfo.InvariantCulture)
-                        : "", ActiveFirmwareSession());
+                        : "", ActiveFirmwareSession(), Connected && ripple045 ? "true" : "false");
             }
         }
 
@@ -2491,7 +2531,7 @@ namespace StarbuffQ101Driver
                         return;
                     }
                     byte[] image;
-                    try { image = Firmware044.Prepare(); }
+                    try { image = Firmware045.Prepare(); }
                     catch (WebException) { WriteBytes(ctx.Response,502,"text/plain",new byte[0]); return; }
                     catch (InvalidDataException) { WriteBytes(ctx.Response,422,"text/plain",new byte[0]); return; }
                     catch (Exception) { WriteBytes(ctx.Response,500,"text/plain",new byte[0]); return; }
@@ -2509,7 +2549,7 @@ namespace StarbuffQ101Driver
                         return;
                     }
                     if (launch) ctx.Response.Headers["X-Meow-Ticket"]=FirmwareBridge.Stage(vendor,image,session,expected);
-                    ctx.Response.Headers["Content-Disposition"] = "attachment; filename=\"" + Firmware044.FileName + "\"";
+                    ctx.Response.Headers["Content-Disposition"] = "attachment; filename=\"" + Firmware045.FileName + "\"";
                     WriteBytes(ctx.Response,200,"application/octet-stream",image);
                     return;
                 }
@@ -2612,7 +2652,7 @@ namespace StarbuffQ101Driver
                     string json = "{\"version\":\"" + EscapeJson(ver) +
                                   "\",\"host\":\"STARBUFF_Q101_Driver.exe\",\"nativeHid\":true,\"port\":" + Port +
                                   ",\"autoStart\":" + (IsAutoStartEnabled() ? "true" : "false") +
-                                  ",\"desktopVersion\":\""+UpdateCore.NativeVersion+"\",\"manualUpdate\":true,\"firmwareTarget\":\"0.4.4\",\"firmwareCheck\":1,\"firmwareWindow\":1" +
+                                  ",\"desktopVersion\":\""+UpdateCore.NativeVersion+"\",\"manualUpdate\":true,\"firmwareTarget\":\"0.4.5\",\"firmwareCheck\":1,\"firmwareWindow\":1" +
                                   ",\"desktopUpdate\":\""+(next==null?"":next.version)+"\"" +
                                   ",\"updating\":"+(Volatile.Read(ref applying)==1?"true":"false")+
                                   ",\"hasRemoteUrl\":" + (!string.IsNullOrWhiteSpace(RemoteManifestUrl) ? "true" : "false") + "}";

@@ -91,7 +91,7 @@ namespace StarbuffQ101Driver
                 path.TextChanged+=(s,e)=>Block();
                 label.TextChanged+=(s,e)=>Block();
                 if (blocked) throw new InvalidDataException();
-                form.Text="Meow Q101  ·  v0.4.4  ·  7A1501EB  ·  确认后手动点击 Start";
+                form.Text="Meow Q101  ·  v0.4.5  ·  7DED5BBA  ·  确认后手动点击 Start";
                 released=true;
                 start.Visible=true;
                 start.Enabled=true;
@@ -101,7 +101,7 @@ namespace StarbuffQ101Driver
             {
                 if (form.IsDisposed) return;
                 Block();
-                MessageBox.Show(form,"未能核对有线键盘或载入 v0.4.4，已停止。键盘未刷写。\n关闭后可回到驱动单独保存 BIN。","Meow Q101",
+                MessageBox.Show(form,"未能核对有线键盘或载入 v0.4.5，已停止。键盘未刷写。\n关闭后可回到驱动单独保存 BIN。","Meow Q101",
                     MessageBoxButtons.OK,MessageBoxIcon.Warning);
                 form.Close();
             }

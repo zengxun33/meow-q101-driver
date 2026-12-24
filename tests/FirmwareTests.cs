@@ -9,7 +9,7 @@ using System.Security.Cryptography;
 class FirmwareTests
 {
     const string BaseSha = "5757c625adf427a4932a9fb9e8e7be0e5a4a88311e4484278d771c5c1b29cf0a";
-    const string Expected = "084ba157ca62008f8ca95dd54e42af3af11835f4215a7d4130fb402920572a78";
+    const string Expected = "112684ab16fedc49e39cf567006947248ad4c4daa160b0f9055a5d08c1058e73";
     static readonly BindingFlags Flags = BindingFlags.Static | BindingFlags.NonPublic;
     static void Check(bool ok) { if (!ok) throw new Exception("Unexpected firmware test result."); }
     static string Hash(byte[] bytes)
@@ -43,7 +43,10 @@ class FirmwareTests
         expect(0xb00c451e,"",-1,true,"eligible");
         expect(0xf2979115,"3.1.0",3,false,"eligible");
         expect(0xbc74cd58,"3.1.105",0x4d05,false,"eligible");
-        expect(0x7a1501eb,"3.1.105",0x4d05,false,"current");
+        expect(0x7a1501eb,"3.1.105",0x4d05,false,"eligible");
+        expect(0x7ded5bba,"3.1.105",0x4d05,false,"current");
+        expect(0x7ded5bba,"3.1.105",0x4d04,false,"unknown");
+        expect(0x7ded5bba,"3.1.0",3,false,"unknown");
         expect(0x7a1501ea,"3.1.105",0x4d05,false,"unknown");
         expect(0,"",-1,true,"unknown");
         expect(0xb00c451e,"",-1,false,"unknown");
@@ -76,9 +79,10 @@ class FirmwareTests
         Check(collection(id+id)==collection(id) && collection(id+id.Replace("example","other"))=="");
         Check(collection(id.Replace("5055","5088"))=="" && collection(id.Replace("COL04","COL03"))=="");
         Func<string,string,bool> imported=(label,name)=>(bool)files.GetMethod("CorrectImage",Flags).Invoke(null,new object[]{label,name,"rgb.bin"});
-        string shown="Firmware Verson=0x00\r\ncode_Size=131060(0x1FFF4)code_crc=7A1501EB";
+        string shown="Firmware Verson=0x00\r\ncode_Size=131060(0x1FFF4)code_crc=7DED5BBA";
         Check(imported(shown,"rgb.bin") && !imported(shown,"other.bin") && !imported(shown,""));
-        Check(!imported(shown.Replace("7A1501EB","B00C451E"),"rgb.bin") &&
+        Check(!imported(shown.Replace("7DED5BBA","7A1501EB"),"rgb.bin") &&
+            !imported(shown.Replace("7DED5BBA","B00C451E"),"rgb.bin") &&
             !imported(shown.Replace("131060","126292"),"rgb.bin") && !imported(shown+"0","rgb.bin"));
         using(var host=exe.GetManifestResourceStream("meow-firmware-window"))
             Check(host!=null && host.Length>4096 && host.Length<65536);
@@ -114,7 +118,7 @@ class FirmwareTests
         var exe = Assembly.Load(File.ReadAllBytes(Path.Combine(args[0],"STARBUFF_Q101_Driver.exe")));
         Detection(exe);
         WindowPackage(exe,null,null);
-        var fw = exe.GetType("StarbuffQ101Driver.Firmware044",true);
+        var fw = exe.GetType("StarbuffQ101Driver.Firmware045",true);
         var core = exe.GetType("StarbuffQ101Driver.UpdateCore",true);
         string url = (string)fw.GetField("Source",Flags).GetRawConstantValue();
         Func<string,bool> allow = s => (bool)fw.GetMethod("AllowSource",Flags).Invoke(null,new object[]{new Uri(s)});
@@ -124,7 +128,7 @@ class FirmwareTests
               !allow("https://user@release-assets.githubusercontent.com/x") &&
               !allow("https://release-assets.githubusercontent.com.invalid/x"));
         Check(!(bool)core.GetMethod("AllowAsset",Flags).Invoke(null,new object[]{new Uri(url)}));
-        using (var s=exe.GetManifestResourceStream("meow-rgb-044.delta"))
+        using (var s=exe.GetManifestResourceStream("meow-rgb-045.delta"))
             Check(s != null && s.Length > 3000 && s.Length < 8000);
         Reject(fw,new byte[129731]);
         Reject(fw,new byte[129732]);
@@ -134,10 +138,10 @@ class FirmwareTests
         Check(Hash(data)==BaseSha);
         var result=(byte[])fw.GetMethod("Generate",Flags).Invoke(null,new object[]{data});
         Check(Hash(data)==BaseSha && result.Length==131060 && Hash(result)==Expected);
-        Check(BitConverter.ToUInt32(result,result.Length-4)==0x7a1501ebu);
+        Check(BitConverter.ToUInt32(result,result.Length-4)==0x7ded5bbau);
         if(args.Length>2) WindowPackage(exe,args[2],result);
         data[2000]^=1;
         Reject(fw,data);
-        Console.WriteLine("PASS v3.1.0 -> RGB 0.4.4, exact tested SHA-256 and CRC 7A1501EB, tamper rejection");
+        Console.WriteLine("PASS v3.1.0 -> RGB 0.4.5, exact tested SHA-256 and CRC 7DED5BBA, tamper rejection");
     }
 }

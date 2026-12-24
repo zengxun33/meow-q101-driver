@@ -6,7 +6,7 @@ using System.Web.Script.Serialization;
 namespace StarbuffQ101Driver
 {
     // File preparation only. No device handles, updater execution or caller-supplied paths.
-    internal static class Firmware044
+    internal static class Firmware045
     {
         internal const string Source = "https://github.com/xiaoliu-heng/q101-mq80-battery-bar/releases/download/v3.1.0/MQ80-CS836B-V0109-20241220-BatteryBar-SideHID-v3.1.0-USB-RF-EXPERIMENTAL.bin";
         internal const string FileName = VendorFiles.Image;
@@ -49,7 +49,7 @@ namespace StarbuffQ101Driver
             Verify(input, InputSize, 0xf2979115u, InputHash);
             var image = new byte[OutputSize];
             Buffer.BlockCopy(input,0,image,0,input.Length);
-            using (Stream stream = typeof(Firmware044).Assembly.GetManifestResourceStream("meow-rgb-044.delta"))
+            using (Stream stream = typeof(Firmware045).Assembly.GetManifestResourceStream("meow-rgb-045.delta"))
             {
                 if (stream == null || stream.Length > 16384) throw new InvalidDataException();
                 object[][] changes;
@@ -67,7 +67,7 @@ namespace StarbuffQ101Driver
                         image[offset + i/2] = Convert.ToByte(hex.Substring(i,2),16);
                 }
             }
-            Verify(image,OutputSize,0x7a1501ebu,OutputHash);
+            Verify(image,OutputSize,0x7ded5bbau,OutputHash);
             return image;
         }
 

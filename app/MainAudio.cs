@@ -395,6 +395,8 @@ namespace StarbuffQ101Driver
                     if(savedHue>=0 && savedSat>=0 && (priorEffect==6 || priorEffect==7 || priorEffect==17))
                         ExchangeSingleLocked(MakePkt(7,3,4,(byte)savedHue,(byte)savedSat),120);
                     ViaEffect=priorEffect;ViaHue=savedHue;ViaSat=savedSat;
+                    if(rippleActive && priorEffect==12 && savedHue>=0 && savedSat>=0)
+                        SelectRippleLocked(MakePkt(7,3,4,(byte)savedHue,(byte)savedSat,77,73));
                 }
                 if(!matrixStream && savedSpeed>=0 && savedSpeed<=4) {
                     ExchangeSingleLocked(MakePkt(7,3,3,(byte)savedSpeed),120);

@@ -47,3 +47,8 @@ try {
     }
 } finally { $archive.Dispose() }
 Write-Host 'PASS portable ZIP contents, version and SHA256SUMS'
+
+foreach ($scriptName in @('macros.cjs','preview.cjs')) {
+    & node (Join-Path $PSScriptRoot $scriptName)
+    if ($LASTEXITCODE) { throw "$scriptName failed" }
+}
