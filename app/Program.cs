@@ -554,7 +554,7 @@ namespace StarbuffQ101Driver
 
         private bool ReadRippleModeLocked()
         {
-            // 0.4.5 reports exactly the same SideHID version. Never use that
+            // 0.4.5 and 0.4.6 report exactly the same SideHID version. Never use that
             // version, or only VID/PID, as evidence of this main-light feature.
             byte[] r = ExchangeLocked(MakePkt(8, 3, 2), 450, 1);
             bool valid = r != null && r.Length == 32 && r[0] == 8 && r[1] == 3 && r[2] == 2 && r[3] <= 18;
@@ -2531,7 +2531,7 @@ namespace StarbuffQ101Driver
                         return;
                     }
                     byte[] image;
-                    try { image = Firmware045.Prepare(); }
+                    try { image = Firmware046.Prepare(); }
                     catch (WebException) { WriteBytes(ctx.Response,502,"text/plain",new byte[0]); return; }
                     catch (InvalidDataException) { WriteBytes(ctx.Response,422,"text/plain",new byte[0]); return; }
                     catch (Exception) { WriteBytes(ctx.Response,500,"text/plain",new byte[0]); return; }
@@ -2549,7 +2549,7 @@ namespace StarbuffQ101Driver
                         return;
                     }
                     if (launch) ctx.Response.Headers["X-Meow-Ticket"]=FirmwareBridge.Stage(vendor,image,session,expected);
-                    ctx.Response.Headers["Content-Disposition"] = "attachment; filename=\"" + Firmware045.FileName + "\"";
+                    ctx.Response.Headers["Content-Disposition"] = "attachment; filename=\"" + Firmware046.FileName + "\"";
                     WriteBytes(ctx.Response,200,"application/octet-stream",image);
                     return;
                 }
@@ -2652,7 +2652,7 @@ namespace StarbuffQ101Driver
                     string json = "{\"version\":\"" + EscapeJson(ver) +
                                   "\",\"host\":\"STARBUFF_Q101_Driver.exe\",\"nativeHid\":true,\"port\":" + Port +
                                   ",\"autoStart\":" + (IsAutoStartEnabled() ? "true" : "false") +
-                                  ",\"desktopVersion\":\""+UpdateCore.NativeVersion+"\",\"manualUpdate\":true,\"firmwareTarget\":\"0.4.5\",\"firmwareCheck\":1,\"firmwareWindow\":1" +
+                                  ",\"desktopVersion\":\""+UpdateCore.NativeVersion+"\",\"manualUpdate\":true,\"firmwareTarget\":\"0.4.6\",\"firmwareCheck\":1,\"firmwareWindow\":1" +
                                   ",\"desktopUpdate\":\""+(next==null?"":next.version)+"\"" +
                                   ",\"updating\":"+(Volatile.Read(ref applying)==1?"true":"false")+
                                   ",\"hasRemoteUrl\":" + (!string.IsNullOrWhiteSpace(RemoteManifestUrl) ? "true" : "false") + "}";

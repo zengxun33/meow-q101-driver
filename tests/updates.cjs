@@ -15,10 +15,10 @@ const manifest=JSON.parse(fs.readFileSync(path.join(base,'dist','version.json'),
   p.setDefaultTimeout(12000);
   const old=['legacy','tamper'].includes(profile);
   const info={version:manifest.version,host:'STARBUFF_Q101_Driver.exe',nativeHid:true,hasRemoteUrl:profile!=='offline'};
-  if(!old) Object.assign(info,{desktopVersion:manifest.version,desktopUpdate:profile==='pending'?'1.5.7':'',updating:false});
+  if(!old) Object.assign(info,{desktopVersion:manifest.version,desktopUpdate:profile==='pending'?'1.5.8':'',updating:false});
   const requests=[],errors=[];
   if (profile==='modern') info.firmwareGenerator='0.4.4';
-  if (profile==='current') Object.assign(info,{firmwareCheck:1,firmwareTarget:'0.4.5',firmwareWindow:1});
+  if (profile==='current') Object.assign(info,{firmwareCheck:1,firmwareTarget:'0.4.6',firmwareWindow:1});
   const probes=[];
   let answer=null;
   const fwRequests=[],openRequests=[];
@@ -67,9 +67,9 @@ const manifest=JSON.parse(fs.readFileSync(path.join(base,'dist','version.json'),
       requests.push([u.pathname,q.method(),q.headers()['x-meow-update'],q.headers().origin]);
       if(profile==='error')return r.fulfill({json:{ok:false}});
       if(profile==='current')return r.fulfill({json:{ok:true,updated:false}});
-      info.desktopUpdate='1.5.7';
+      info.desktopUpdate='1.5.8';
       if(u.pathname==='/api/desktop-update')info.updating=true;
-      return r.fulfill({json:{ok:true,version:'1.5.7',desktop:true}});
+      return r.fulfill({json:{ok:true,version:'1.5.8',desktop:true}});
     }
     return r.fulfill({json:{}});
   });
@@ -179,7 +179,7 @@ const manifest=JSON.parse(fs.readFileSync(path.join(base,'dist','version.json'),
     let seq=1;
     const candidate=()=>({usbKeyboardId:'VID_320F&PID_5055&REV_0109',firmwareSession:(seq++).toString(16).padStart(32,'0')});
     const known={status:'eligible',image:'SideHID v3.1.0',version:'00000000',crc:'F2979115'};
-    const now={status:'current',image:'Meow RGB v0.4.5',version:'00000000',crc:'7DED5BBA'};
+    const now={status:'current',image:'Meow RGB v0.4.6',version:'00000000',crc:'671429C6'};
     const unknown={status:'unknown',image:'',version:'00000000',crc:'12340002',serialNumber:'private'};
     const done=()=>p.waitForFunction(()=>!document.querySelector('#openFirmwareGuide').textContent.includes('正在检测'));
     async function connect(reply,fields={}){
@@ -218,6 +218,8 @@ const manifest=JSON.parse(fs.readFileSync(path.join(base,'dist','version.json'),
     await dlg.locator('#backToUpdate').click();
     await connect({status:'eligible',image:'Meow RGB v0.4.4',version:'00000000',crc:'7A1501EB'},{sideVersion:'3.1.105',sideBuild:0x4d05});
     assert.ok(await entry.isVisible());
+    await connect({status:'eligible',image:'Meow RGB v0.4.5',version:'00000000',crc:'7DED5BBA'},{sideVersion:'3.1.105',sideBuild:0x4d05});
+    assert.ok(await entry.isVisible());
     assert.equal(fwRequests.length,0);
     assert.equal(openRequests.length,0);
     await connect(now,{sideVersion:'3.1.105',sideBuild:0x4d05});
@@ -228,7 +230,7 @@ const manifest=JSON.parse(fs.readFileSync(path.join(base,'dist','version.json'),
     await manual.click();
     assert.match(await dlg.locator('#prepStatus').textContent(),/无需重刷/);
     await dlg.locator('#backFromPrep').click();
-    assert.match(await copy(),/CRC 7DED5BBA/);
+    assert.match(await copy(),/CRC 671429C6/);
     assert.ok(await generate.isHidden());
     if(process.env.PREVIEW_DIR)await dlg.screenshot({path:path.join(process.env.PREVIEW_DIR,'current-fw.png')});
     await dlg.locator('#backToUpdate').click();
@@ -294,10 +296,10 @@ const manifest=JSON.parse(fs.readFileSync(path.join(base,'dist','version.json'),
       assert.equal(openRequests.length,0);
       assert.equal(await generate.textContent(),'生成并打开升级器');
       const [d]=await Promise.all([p.waitForEvent('download'),dlg.locator('#saveOnly').click()]);
-      assert.equal(d.suggestedFilename(),'Meow-Q101-CS836B-V0109-RGB-0.4.5-EXPERIMENTAL.bin');
+      assert.equal(d.suggestedFilename(),'Meow-Q101-CS836B-V0109-RGB-0.4.6-EXPERIMENTAL.bin');
       assert.ok(fs.readFileSync(await d.path()).equals(fs.readFileSync(process.env.MEOW_TEST_IMAGE)));
-      assert.match(await dlg.locator('#prepBuild').textContent(),/7DED5BBA/);
-      assert.equal(await dlg.locator('#completedGuide').getAttribute('href'),'https://github.com/zengxun33/meow-q101-driver/blob/v1.5.6/docs/FLASH.md');
+      assert.match(await dlg.locator('#prepBuild').textContent(),/671429C6/);
+      assert.equal(await dlg.locator('#completedGuide').getAttribute('href'),'https://github.com/zengxun33/meow-q101-driver/blob/v1.5.7/docs/FLASH.md');
       assert.ok(await dlg.locator('#completedGuide').isVisible());
       const [again]=await Promise.all([p.waitForEvent('download'),save.click()]);
       assert.ok(fs.readFileSync(await again.path()).equals(fs.readFileSync(process.env.MEOW_TEST_IMAGE)));

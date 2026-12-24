@@ -2890,7 +2890,7 @@
       </footer>
     </section>
     <section id="firmwarePrep" hidden aria-labelledby="prepTitle">
-      <h2 id="prepTitle" tabindex="-1">主键灯效 v0.4.5</h2>
+      <h2 id="prepTitle" tabindex="-1">灯效与电量估算 v0.4.6</h2>
       <small id="prepBuild"></small>
       <p id="prepStatus" role="status"></p>
       <button class="primary" type="button" id="generateBin" hidden>生成固件</button>
@@ -2898,8 +2898,8 @@
       <footer>
         <button type="button" id="backFromPrep">‹ 返回</button>
         <button id="saveOnly" type="button" hidden>仅生成文件</button>
-        <a id="prepGuide" href="https://github.com/zengxun33/meow-q101-driver/blob/v1.5.6/docs/FLASH.md" target="_blank" rel="noopener noreferrer">刷机教程 ↗</a>
-        <a id="saveBin" download="Meow-Q101-CS836B-V0109-RGB-0.4.5-EXPERIMENTAL.bin" hidden>再次保存</a>
+        <a id="prepGuide" href="https://github.com/zengxun33/meow-q101-driver/blob/v1.5.7/docs/FLASH.md" target="_blank" rel="noopener noreferrer">刷机教程 ↗</a>
+        <a id="saveBin" download="Meow-Q101-CS836B-V0109-RGB-0.4.6-EXPERIMENTAL.bin" hidden>再次保存</a>
       </footer>
     </section>
   </dialog>
@@ -6774,8 +6774,8 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
     state.textContent = summary;
     document.getElementById('guideSteps').textContent = !g.awake || g.connection !== 'usb'
       ? '请用 USB 数据线直连一把键盘，切到有线模式。'
-      : firmwareCheck?.status === 'current' ? '已安装 Meow RGB v0.4.5，无需重复刷写。'
-      : firmwareCheck?.status === 'eligible' ? firmwareCheck.image + ' · 可选升级至 v0.4.5。'
+      : firmwareCheck?.status === 'current' ? '已安装 Meow RGB v0.4.6，无需重复刷写。'
+      : firmwareCheck?.status === 'eligible' ? firmwareCheck.image + ' · 可选升级至 v0.4.6。'
       : checkingFirmware ? '正在读取键盘固件…'
       : '暂未确认固件兼容性，建议保留现有固件。';
   }
@@ -6785,7 +6785,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
   let firmwareSession = '', firmwareCheck = null, refreshFirmwareCheck = null, checkingFirmware = false;
   function initFirmwarePreparation(dialog, info, switchView) {
     const id = key => document.getElementById(key);
-    const capable = info?.firmwareTarget === '0.4.5' && info?.firmwareCheck === 1;
+    const capable = info?.firmwareTarget === '0.4.6' && info?.firmwareCheck === 1;
     const panel = id('firmwarePrep'), generate = id('generateBin'), save = id('saveBin');
     const title = id('prepTitle'), build = id('prepBuild'), status = id('prepStatus');
     const link = id('updFirmware'), guide = id('openFirmwareGuide');
@@ -6818,7 +6818,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
       id('prepareFromGuide').hidden = !capable;
       id('prepareFromGuide').disabled = checkingFirmware;
       guide.hidden = !link.hidden;
-      guide.textContent = firmwareCheck?.status === 'current' ? '固件 v0.4.5 · 已是当前版本 ›'
+      guide.textContent = firmwareCheck?.status === 'current' ? '固件 v0.4.6 · 已是当前版本 ›'
         : check ? '正在检测固件…' : '固件检测 ›';
       if (!opening && !panel.hidden && !fileOnly && !matched()) {
         reset();
@@ -6849,8 +6849,8 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
             !/^[0-9A-F]{8}$/.test(result.version) || !/^[0-9A-F]{8}$/.test(result.crc)) return;
         const valid = result.version === '00000000' && typeof result.image === 'string' &&
           /^[A-Za-z0-9. ]{1,24}$/.test(result.image);
-        const current = valid && result.status === 'current' && result.crc === '7DED5BBA';
-        const eligible = valid && result.status === 'eligible' && result.crc !== '7DED5BBA';
+        const current = valid && result.status === 'current' && result.crc === '671429C6';
+        const eligible = valid && result.status === 'eligible' && result.crc !== '671429C6';
         firmwareCheck = {version:result.version,crc:result.crc,image:valid ? result.image : '',
           status:current ? 'current' : eligible ? 'eligible' : 'unknown'};
       } catch (_) {
@@ -6867,13 +6867,13 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
       panel.hidden = false;
       dialog.setAttribute('aria-labelledby','prepTitle');
       dialog.setAttribute('aria-describedby','prepStatus');
-      title.textContent = '主键灯效 v0.4.5';
+      title.textContent = '灯效与电量估算 v0.4.6';
       build.textContent = fileOnly ? '实验固件 · 仅限 MQ80-CS836B-V0109-20241220'
         : firmwareCheck.image + ' · CS836B 基线 · CRC ' + firmwareCheck.crc;
       status.textContent = !fileOnly && integrated
-        ? '请先备份键位和宏，拔下接收器。刷写有损坏风险。升级器将自动载入文件，确认后由你点击 Start。'
+        ? '异常发热请停用、停止充电并联系售后，勿刷机。刷写有损坏风险，请先备份键位和宏，拔下接收器。确认后由你点击 Start。'
         : !fileOnly ? '仅生成实验固件，刷写需手动完成。刷写有损坏风险，尚无已验证的强制恢复方法。'
-        : firmwareCheck?.status === 'current' ? '已安装 v0.4.5，无需重刷。可单独保存 BIN 文件。'
+        : firmwareCheck?.status === 'current' ? '已安装 v0.4.6，无需重刷。可单独保存 BIN 文件。'
         : '未确认当前键盘兼容性。可保存 BIN 文件，请勿直接刷写，以免键盘无法启动。';
       id('prepGuide').hidden = fileOnly;
       generate.hidden = generate.disabled = false;
@@ -6915,7 +6915,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
         const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),
           b=>b.toString(16).padStart(2,'0')).join('');
         if (!active()) return;
-        if (data.byteLength !== 131060 || hash !== '112684ab16fedc49e39cf567006947248ad4c4daa160b0f9055a5d08c1058e73') throw Error();
+        if (data.byteLength !== 131060 || hash !== '1c4dd58ecd49843d59e914b3c6e8e6d6672e3404f8375220447933a5bf4628fa') throw Error();
         if (launch) {
           const ticket = r.headers.get('X-Meow-Ticket');
           failure = '未能打开升级器，请检查有线连接，或仅生成文件。';
@@ -6939,7 +6939,7 @@ __INLINE_ONEMORETHINK_TABS_ENGINE__
         id('completedGuide').href = id('prepGuide').href;
         id('completedGuide').hidden = fileOnly;
         title.textContent = '固件已生成';
-        build.textContent = 'v0.4.5 · 131060 字节 · CRC 7DED5BBA';
+        build.textContent = 'v0.4.6 · 131060 字节 · CRC 671429C6';
         if (launch) {
           title.textContent = '已启动升级器';
           status.textContent = '核对升级器中的文件大小和 CRC。确认无误后自行点击 Start，刷写完成前不要断电。关闭升级器后驱动将自动重连。';

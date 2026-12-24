@@ -145,8 +145,9 @@ namespace StarbuffQ101Driver
                 if (crc==0xbc74cd58) result.image="Meow RGB v0.4.3";
                 if (crc==0x7a1501eb) result.image="Meow RGB v0.4.4";
                 if (crc==0x7ded5bba) result.image="Meow RGB v0.4.5";
+                if (crc==0x671429c6) result.image="Meow RGB v0.4.6";
             }
-            if (result.image!="") result.status=crc==0x7ded5bba ? "current" : "eligible";
+            if (result.image!="") result.status=crc==0x671429c6 ? "current" : "eligible";
             return result;
         }
 

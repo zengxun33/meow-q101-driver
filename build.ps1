@@ -57,11 +57,11 @@ $icoPath = Join-Path $Root "app\meow_desktop.ico"
 $outExe  = Join-Path $Root "STARBUFF_Q101_Driver.exe"
 $srcCs   = Join-Path $Root "app\Program.cs"
 
-# Share exactly the data from the standalone 0.4.5 generator. No base BIN or HTML in the EXE.
-$generator = Join-Path $Root 'firmware-patches\0.4.5\Meow-Q101-RGB-v0.4.5.html'
+# Share exactly the data from the standalone 0.4.6 generator. No base BIN or HTML in the EXE.
+$generator = Join-Path $Root 'firmware-patches\0.4.6\Meow-Q101-RGB-v0.4.6.html'
 $patch = [regex]::Match((Get-Content -LiteralPath $generator -Raw -Encoding UTF8), '(?m)^const delta = (\[[^\r\n]+\]);\r?$')
 if (-not $patch.Success) { throw 'Firmware delta missing' }
-$delta = Join-Path $privateDir 'meow-rgb-045.delta'
+$delta = Join-Path $privateDir 'meow-rgb-046.delta'
 [IO.File]::WriteAllText($delta, $patch.Groups[1].Value, [Text.Encoding]::ASCII)
 
 # Embed only the small x86 GUI host. No vendor EXE, firmware or paths from the build machine.
@@ -80,8 +80,8 @@ if ($LASTEXITCODE -ne 0) { throw "Firmware window build failed" }
     /r:System.Web.Extensions.dll `
     /r:System.IO.Compression.dll ("/resource:" + $window + ",meow-firmware-window") `
     $vendorFiles (Join-Path $Root 'app\FirmwareBridge.cs') `
-    ("/resource:" + $delta + ",meow-rgb-045.delta") `
-    $srcCs (Join-Path $Root "app\MainAudio.cs") (Join-Path $Root "app\Firmware045.cs") (Join-Path $Root "app\FirmwareProbe.cs") $core $versionCs
+    ("/resource:" + $delta + ",meow-rgb-046.delta") `
+    $srcCs (Join-Path $Root "app\MainAudio.cs") (Join-Path $Root "app\Firmware046.cs") (Join-Path $Root "app\FirmwareProbe.cs") $core $versionCs
 if ($LASTEXITCODE -ne 0) { throw "csc.exe failed with exit code $LASTEXITCODE" }
 
 Write-Host "Built $outExe ($([Math]::Round((Get-Item $outExe).Length / 1024, 1)) KB)" -ForegroundColor Green

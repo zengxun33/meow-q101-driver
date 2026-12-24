@@ -7,7 +7,7 @@ const {chromium}=require('playwright-core');
  const errors=[],writes=[],blocked=[];
  const state={nativeDaemon:true,mainAudio:true,connected:true,linkAwake:true,sideCfg:{mode:'release'},sideSupported:true,sideVersion:'3.1.105',sideBuild:0x4d05,sideNativeEffects:true,batteryPercent:88,viaVersion:11,viaEffect:6,viaBrightness:9,viaHue:134,viaSat:179,viaSpeed:2,ripple045:true,connection:'usb'};
  let fail=false;
- const info={version:'1.5.6',host:'STARBUFF_Q101_Driver.exe',nativeHid:true,desktopVersion:'1.5.6',manualUpdate:true,firmwareTarget:'0.4.5',firmwareCheck:1,firmwareWindow:1};
+ const info={version:'1.5.7',host:'STARBUFF_Q101_Driver.exe',nativeHid:true,desktopVersion:'1.5.7',manualUpdate:true,firmwareTarget:'0.4.6',firmwareCheck:1,firmwareWindow:1};
  p.on('pageerror',err=>{errors.push(err.message);console.error(err.message)});
  await p.addInitScript(()=>{delete Navigator.prototype.hid;});
  await p.route('**/*',async r=>{
